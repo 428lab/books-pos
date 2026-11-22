@@ -6,7 +6,7 @@
   "compatibility_date": "2026-11-19",
   "observability": { "enabled": true },
   // クライアント JS(POS と Service Worker)は文字列として取り込み、ルートから配信する
-  "rules": [{ "type": "Text", "globs": ["**/*.client.js"], "fallthrough": true }],
+  "rules": [{ "type": "Text", "globs": ["**/*.client.js", "**/*.vendor.js", "**/*.css"], "fallthrough": true }],
   "vars": {
     // 券の期限(購入から何日)と本ごとのダウンロード上限。secret ではないのでここに置く
     "TICKET_TTL_DAYS": "365",

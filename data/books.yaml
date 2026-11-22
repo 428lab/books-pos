@@ -60,6 +60,161 @@ books:
     description: Nostr・Bluesky・Concrnt のガイドブック。メタクソ化と分散型プラットフォーム、NIP-01 を読む、OpenSats 申請記、Nostrasia 2025 開催記など 16 本。
     prices: { paper: 1000, ebook: 500, set: null }
     sort: 18
+    detail:
+      long_description: |-
+        世界一分散型SNSに詳しい本（※当社調べ。2025年5月現在）爆誕！
+        中央集権的サービスと比較しつつ、「メタクソ化」に対して分散型ならではの逆襲ポイントを解説しています！
+        執筆陣は分散型SNSで活躍する仲間たち。Nostrでサービスを作って助成金を勝ち取った話から、感情を宿し始めた LLM Bot の話まで、世界でも最先端のネタが盛りだくさん！
+        「もっとディープに潜りたい！」と思ったら、既刊の目次もぜひ覗いてみてください。あなたの好奇心にブッ刺さるタイトルがきっと見つかると思います！
+      spaces:
+        - event: 技術書典18
+          space: し03
+      toc:
+        - section: Hello Nostr!
+          items:
+            - Nostrとは
+            - NIP-01を読む（2025 年春）
+            - Nostr × 空間コンピューティング
+            - Nostrで助成金もらった話 申請編
+            - Nostrで助成金もらった話 税務署編
+            - SNSに冒険を！
+            - AIが感情を持った日
+            - 音楽生成AIでNostrの歌を作った話
+            - Nostrasia 2025開催！
+        - section: Yo Bluesky!
+          items:
+            - Blueskyとは
+            - 全国Blueskyアイディアソン開催！
+        - section: C'mon! Concrnt!
+          items:
+            - ConcrntのPolicy機能について
+            - VR世界からもConcrntがやりたい！
+        - section: et cetera
+          items:
+            - 分散SNS集会に行こう！
+            - バイブコーディングで分散型SNS開発
+            - 分散SNSとわたし
+            - メタクソ化と分散型プラットフォーム
+      members:
+        - role: プロデューサー・ライター・DTP
+          people:
+            - name: Shino3
+              links:
+                - label: Nostr
+                  url: https://nostter.app/shino3.net
+                - label: Bluesky
+                  url: https://bsky.app/profile/shino3.net
+        - role: ライター・DTP
+          people:
+            - name: kojira
+              links:
+                - label: Nostr
+                  url: https://nostter.app/kojira.io
+                - label: Bluesky
+                  url: https://bsky.app/profile/kojira.io
+        - role: ライター
+          people:
+            - name: darashi
+              links:
+                - label: Nostr
+                  url: https://nostter.app/darashi.net
+                - label: Bluesky
+                  url: https://bsky.app/profile/
+            - name: Morinosuke
+              links:
+                - label: Nostr
+                  url: https://nostter.app/npub1vuy8f7nd64zwm3vxwa3uu7f42guk4mw6rf0a5w5hjj0kd2c2e7es8t229r
+                - label: Bluesky
+                  url: https://bsky.app/profile/
+            - name: もの₍ ･ᴗ･ ₎
+              links:
+                - label: Nostr
+                  url: https://nostter.app/mono@tsukemonogit.github.io
+                - label: Bluesky
+                  url: https://bsky.app/profile/
+            - name: ひゅうが霄（しょう）
+              links:
+                - label: Nostr
+                  url: https://nostter.app/showV3@showhyuga.pages.dev
+                - label: Blog
+                  url: https://showhyuga.blogspot.com/
+            - name: totegamma
+              links:
+                - label: Concrnt
+                  url: https://concrnt.world/tote.gammalab.net
+            - name: Nawashiro
+              links:
+                - label: HP
+                  url: https://nawashiro.dev/
+            - name: 淀川
+              links:
+                - label: Nostr
+                  url: https://nostter.app/yodogawa@crayfish-ghost.github.io
+                - label: Bluesky
+                  url: https://bsky.app/profile/yodogawa.bsky.social
+        - role: イラストレーター
+          people:
+            - name: 崇徳
+              links:
+                - label: Nostr
+                  url: https://nostter.app/stok33.github.io
+                - label: Bluesky
+                  url: https://bsky.app/profile/stok33.bsky.social
+            - name: みりめい
+              links:
+                - label: HP
+                  url: https://millie-may.net
+                - label: Bluesky
+                  url: https://bsky.app/profile/kawaiirailroads.millie-may.net
+            - name: たんぐれー
+              links:
+                - label: Bluesky
+                  url: https://bsky.app/profile/tangure.bsky.social
+            - name: 黒田
+              links:
+                - label: HP
+                  url: https://gijirail.com
+                - label: Bluesky
+                  url: https://bsky.app/profile/krdrailway.gijirail.com
+            - name: 冬溝れい
+              links:
+                - label: Bluesky
+                  url: https://bsky.app/profile/fuyumizo.bsky.social
+            - name: 逆砂 参角
+              links:
+                - label: Nostr
+                  url: https://nostter.app/invertedtriangle358.github.io
+                - label: Concrnt
+                  url: https://concrnt.world/con1gwh72vwh8mqjhtvdmuu030kle7d5luwce4qvtw
+            - name: りゅべる
+              links:
+                - label: X
+                  url: https://x.com/ryuberu5024
+        - role: デザイナー
+          people:
+            - name: よそいち
+              links:
+                - label: Nostr
+                  url: https://nostter.app/yosoichi@sksksketch.net
+                - label: Bluesky
+                  url: https://bsky.app/profile/sksksketch.net
+        - role: WEBサイト
+          people:
+            - name: クコ
+              links:
+                - label: HP
+                  url: https://cuconoki.net/
+        - role: Special Thanks
+          people:
+            - name: べったん
+              links:
+                - label: Nostr
+                  url: https://nostter.app/betoneto@nokakoi.com
+                - label: HP
+                  url: https://betoneto.win
+      samples: 7
+    market_url: https://techbookfest.org/product/napmw6v6dXeADQ1P8epamG
+    booth_url: https://nostr-jp.booth.pm/items/6969276
 
   # tbf14〜17 の価格は未確定(Shino3 さんの回答待ち)。決まったら prices を埋める
   - id: tbf17
@@ -71,6 +226,155 @@ books:
     pdf: pdf/tbf17.pdf
     prices: { paper: null, ebook: null, set: null }
     sort: 17
+    detail:
+      long_description: |-
+        目まぐるしく変わるSNS社会において、果たして完全に管理されたレコメンドエンジンと収益化システムは私達の社会に必要なのか。
+        あらためて民主的なSNSの側面からそれを思い直したいと考える。新しい分散型SNSは引っ越し先としての新規サービスでいいのか、はたまたその思想に未来を見るか。
+
+        現代に必要とされるSNSとしてのあるべき形を追い求めるそんなユーザーが集う書籍です。
+      spaces:
+        - event: 技術書典17
+          space: こ10
+      toc:
+        - section: Hello,Nostr!
+          items:
+            - Nostrのしくみ
+            - NIP-01を読む（2024年秋）
+            - んちゃんねる開発記
+            - もののツールたち
+        - section: Yo Bluesky!
+          items:
+            - Blueskyとは
+            - Blueskyクライアント紹介
+            - 最近のBluesky動向
+            - Kubernetes上にPDSを立てる
+        - section: C’mon! Concrnt!
+          items:
+            - さらっとわかるConcrnt
+            - "Concrnt in a Can: 1GB メモリで始める Concrnt ホスティング"
+            - A Little Deeper Dive into Concrnt
+        - section: 分散SNSの世界!
+          items:
+            - 分散型SNSへと至る一本の(とても曲がりくねった)道
+      members:
+        - role: プロデューサー・ライター・DTP
+          people:
+            - name: Shino3
+              links:
+                - label: https://nostter.app/shino3.net
+                  url: https://nostter.app/shino3.net
+                - label: https://bsky.app/profile/shino3.net
+                  url: https://bsky.app/profile/shino3.net
+        - role: ライター・DTP
+          people:
+            - name: darashi
+              links:
+                - label: https://nostter.app/darashi.net
+                  url: https://nostter.app/darashi.net
+                - label: https://darashi.net
+                  url: https://darashi.net
+            - name: かすてらふぃ
+              links:
+                - label: https://concrnt.world/c-stellar.net
+                  url: https://concrnt.world/c-stellar.net
+                - label: https://nostter.app/jiftechnify@c-stellar.net
+                  url: https://nostter.app/jiftechnify@c-stellar.net
+        - role: ライター
+          people:
+            - name: kojira
+              links:
+                - label: https://nostter.app/kojira@kojira.io
+                  url: https://nostter.app/kojira@kojira.io
+                - label: https://bsky.app/profile/kojira.io
+                  url: https://bsky.app/profile/kojira.io
+                - label: https://x.com/kojira
+                  url: https://x.com/kojira
+            - name: もの₍ ･ᴗ･ ₎
+              links:
+                - label: https://nostter.app/mono@tsukemonogit.github.io
+                  url: https://nostter.app/mono@tsukemonogit.github.io
+            - name: Nighthaven
+              links:
+                - label: https://bsky.app/profile/moja.blue
+                  url: https://bsky.app/profile/moja.blue
+            - name: shigepon7(しげぽん)
+              links:
+                - label: https://bsky.app/profile/shigepon.net
+                  url: https://bsky.app/profile/shigepon.net
+                - label: https://shigepon.net
+                  url: https://shigepon.net
+            - name: ばいそに / baisony
+              links:
+                - label: https://bsky.app/profile/bisn.ucho-ten.net
+                  url: https://bsky.app/profile/bisn.ucho-ten.net
+                - label: https://app.ucho-ten.net
+                  url: https://app.ucho-ten.net
+            - name: ととがんま
+              links:
+                - label: https://concrnt.world/tote.gammalab.net
+                  url: https://concrnt.world/tote.gammalab.net
+                - label: https://gammalab.net
+                  url: https://gammalab.net
+            - name: kznrluk
+              links:
+                - label: https://concrnt.world/anyfrog.net
+                  url: https://concrnt.world/anyfrog.net
+                - label: https://stack.anyfrog.net
+                  url: https://stack.anyfrog.net
+            - name: 電子馬
+              links:
+                - label: https://nostter.app/erechorse.github.io
+                  url: https://nostter.app/erechorse.github.io
+                - label: https://bsky.app/profile/erechorse.com
+                  url: https://bsky.app/profile/erechorse.com
+        - role: イラストレーター
+          people:
+            - name: 崇徳
+              links:
+                - label: https://nostter.app/stok33.github.io
+                  url: https://nostter.app/stok33.github.io
+                - label: https://bsky.app/profile/stok33.bsky.social
+                  url: https://bsky.app/profile/stok33.bsky.social
+            - name: 黒田
+              links:
+                - label: https://bsky.app/profile/krdrailway.gijirail.com
+                  url: https://bsky.app/profile/krdrailway.gijirail.com
+                - label: https://nostter.app/krdrailway@gijirail.com
+                  url: https://nostter.app/krdrailway@gijirail.com
+            - name: たんぐれー
+              links:
+                - label: https://bsky.app/profile/tangure.bsky.social
+                  url: https://bsky.app/profile/tangure.bsky.social
+            - name: 冬溝れい
+              links:
+                - label: https://bsky.app/profile/fuyumizo.com
+                  url: https://bsky.app/profile/fuyumizo.com
+            - name: アルカリ
+              links:
+                - label: https://alcali.theblog.me/
+                  url: https://alcali.theblog.me/
+        - role: デザイン
+          people:
+            - name: よそいち
+              links:
+                - label: https://nostter.app/yosoichi@sksksketch.net
+                  url: https://nostter.app/yosoichi@sksksketch.net
+                - label: https://bsky.app/profile/sksksketch.net
+                  url: https://bsky.app/profile/sksksketch.net
+        - role: WEBサイト
+          people:
+            - name: クコ
+              links:
+                - label: https://nostter.app/cuconoki@cuconoki.net
+                  url: https://nostter.app/cuconoki@cuconoki.net
+                - label: https://bsky.app/profile/cuconoki.net
+                  url: https://bsky.app/profile/cuconoki.net
+                - label: https://cuconoki.net/
+                  url: https://cuconoki.net/
+      samples: 8
+    market_url: https://techbookfest.org/product/knxQKegA9kej2cmyzqfXJF
+    booth_url: https://nostr-jp.booth.pm/items/6246285
+    description: 目まぐるしいSNS社会で、管理されたレコメンドや収益化に疑問を抱き、民主的なSNSのあり方を問い直す書籍。分散型SNSを単なる移行先と捉えるか、未来の思想と見るか。現代に必要なSNSの形を求めるユーザーが集う書籍です。
 
   - id: tbf16
     title: Hello Nostr, Yo Bluesky 2
@@ -80,6 +384,247 @@ books:
     pdf: pdf/tbf16.pdf
     prices: { paper: null, ebook: null, set: null }
     sort: 16
+    detail:
+      long_description: |-
+        かつて通信インフラの一部とまで言われたX。近年は情報がどんどんコントロールされ、コミュニティやエンジニアにとってのびのびと使いづらいSNSになってしまいつつあります。そんな中、圧倒的に自由な分散型SNSである、Nostr、Bluesky、そしてConcurrentが盛り上がりを見せています。
+        この本はそんな分散型SNSをこよなく愛し謳歌するライター陣、イラストレーター陣の熱い想いで作られた、あなたを分散型SNSの世界にいざなうガイドブックです。
+
+        あなたも、この本を手に分散型SNSに夢中になってみませんか？
+      spaces:
+        - event: 技術書典16
+          space: く20
+      toc:
+        - section: Hello,Nostr!
+          items:
+            - NIP-01を読む（2024年春）
+            - Nostrのしくみ
+            - Nostrをはじめよう
+        - section: Yo Bluesky!
+          items:
+            - Blueskyはじめましてガイド
+            - Bluesky上に中間領域を構築する意義と方法
+        - section: C’mon! Concurrent!
+          items:
+            - Concurrent Deep-Dive
+            - C'mon! Concurrent!Concurrentのはじめかた
+            - Why is Concurrent with the Nostr?
+        - section: Nostr next stage
+          items:
+            - 手を動かして学ぶ Nostrプロトコル 2024
+            - Nostrを翻訳しよう！
+            - WTF IS NOSTR?～クライアントマスターへの道～
+            - 最速のリレーを目指して ～C++リレー開発奮闘記～
+        - section: Bluesky next stage
+          items:
+            - Lexiconについて
+            - Bluesky公式クライアントの英語表示を日本語へ翻訳する作業に参加してみた！
+        - section: What is 四谷ラボ？
+          items:
+            - 四谷ラボって何なの？？
+        - section: Artサイド
+          items:
+            - NostrちゃんとBlueskyちゃん
+            - ナブ×こん！
+            - イラストギャラリー
+      members:
+        - role: プロデューサー・ライター
+          people:
+            - name: Shino3
+              links:
+                - label: https://nostter.app/shino3.net
+                  url: https://nostter.app/shino3.net
+                - label: https://bsky.app/profile/shino3.net
+                  url: https://bsky.app/profile/shino3.net
+                - label: https://x.com/SHINOHARATTT
+                  url: https://x.com/SHINOHARATTT
+        - role: マネージャー
+          people:
+            - name: おっぱぴぃ
+              links:
+                - label: https://nostter.app/oppapili@okada-takuya.github.io
+                  url: https://nostter.app/oppapili@okada-takuya.github.io
+                - label: https://bsky.app/profile/oppapili.bsky.social
+                  url: https://bsky.app/profile/oppapili.bsky.social
+                - label: https://x.com/oppapili
+                  url: https://x.com/oppapili
+        - role: ライター・イラストレーター
+          people:
+            - name: 逆砂 参角
+              links:
+                - label: https://nostter.app/invertedtriangle358.github.io
+                  url: https://nostter.app/invertedtriangle358.github.io
+                - label: https://concurrent.world/entity/CC6C3377319E664B849dE19d6Eb370204f900c813D/
+                  url: https://concurrent.world/entity/CC6C3377319E664B849dE19d6Eb370204f900c813D/
+            - name: Nighthaven
+              links:
+                - label: https://bsky.app/profile/moja.blue
+                  url: https://bsky.app/profile/moja.blue
+            - name: みりめい
+              links:
+                - label: https://bsky.app/profile/kawaiirailroads.millie-may.net
+                  url: https://bsky.app/profile/kawaiirailroads.millie-may.net
+                - label: https://nostter.app/kawaiirailroads@millie-may.net
+                  url: https://nostter.app/kawaiirailroads@millie-may.net
+                - label: https://millie-may.net
+                  url: https://millie-may.net
+        - role: ライター
+          people:
+            - name: kojira
+              links:
+                - label: https://nostter.app/kojira@kojira.io
+                  url: https://nostter.app/kojira@kojira.io
+                - label: https://bsky.app/profile/kojira.io
+                  url: https://bsky.app/profile/kojira.io
+                - label: https://x.com/kojira
+                  url: https://x.com/kojira
+            - name: ととがんま
+              links:
+                - label: https://bsky.app/profile/tote.gammalab.net
+                  url: https://bsky.app/profile/tote.gammalab.net
+                - label: https://gammalab.net
+                  url: https://gammalab.net
+            - name: darashi
+              links:
+                - label: https://nostter.app/darashi.net
+                  url: https://nostter.app/darashi.net
+                - label: https://darashi.net
+                  url: https://darashi.net
+            - name: かすてらふぃ
+              links:
+                - label: https://nostter.app/jiftechnify@c-stellar.net
+                  url: https://nostter.app/jiftechnify@c-stellar.net
+                - label: https://bsky.app/profile/c-stellar.net
+                  url: https://bsky.app/profile/c-stellar.net
+                - label: https://c-stellar.net
+                  url: https://c-stellar.net
+            - name: Henoya
+              links:
+                - label: https://bsky.app/profile/henoya.com
+                  url: https://bsky.app/profile/henoya.com
+                - label: https://henoya.com
+                  url: https://henoya.com
+            - name: 発火大根
+              links:
+                - label: https://nostter.app/hakkadaikon@iris.to
+                  url: https://nostter.app/hakkadaikon@iris.to
+                - label: https://bsky.app/profile/hakkadaikon.bsky.social
+                  url: https://bsky.app/profile/hakkadaikon.bsky.social
+            - name: kohei
+              links:
+                - label: https://nostter.app/godzhigella@higedamc.github.io
+                  url: https://nostter.app/godzhigella@higedamc.github.io
+                - label: https://bsky.app/profile/godzhigella.bsky.social
+                  url: https://bsky.app/profile/godzhigella.bsky.social
+                - label: https://nostree.me/godzhigella@higedamc.github.io
+                  url: https://nostree.me/godzhigella@higedamc.github.io
+            - name: ひで部
+              links:
+                - label: https://bsky.app/profile/interactionlabs.bsky.social
+                  url: https://bsky.app/profile/interactionlabs.bsky.social
+            - name: 電子馬
+              links:
+                - label: https://nostter.app/erechorse.github.io
+                  url: https://nostter.app/erechorse.github.io
+                - label: https://bsky.app/profile/erechorse.com
+                  url: https://bsky.app/profile/erechorse.com
+            - name: Hima
+              links:
+                - label: https://bsky.app/profile/hima.bsky.social
+                  url: https://bsky.app/profile/hima.bsky.social
+                - label: https://sites.google.com/view/himazinn/home
+                  url: https://sites.google.com/view/himazinn/home
+                - label: https://discord.gg/gizmodo
+                  url: https://discord.gg/gizmodo
+        - role: 査読
+          people:
+            - name: Nokotaro Takeda
+              links:
+                - label: https://nostter.app/takenoko@nokotaro.com
+                  url: https://nostter.app/takenoko@nokotaro.com
+                - label: https://bsky.app/profile/nokotaro.com
+                  url: https://bsky.app/profile/nokotaro.com
+                - label: https://about.nokotaro.com
+                  url: https://about.nokotaro.com
+            - name: しげぽん
+              links:
+                - label: https://bsky.app/profile/shigepon.net
+                  url: https://bsky.app/profile/shigepon.net
+                - label: https://shigepon.net/
+                  url: https://shigepon.net/
+            - name: Hirofumi Ukawa
+              links:
+                - label: https://bsky.app/profile/ukawa.bsky.social
+                  url: https://bsky.app/profile/ukawa.bsky.social
+        - role: イラストレーター
+          people:
+            - name: 崇徳
+              links:
+                - label: https://nostter.app/stok33.github.io
+                  url: https://nostter.app/stok33.github.io
+                - label: https://bsky.app/profile/stok33.bsky.social
+                  url: https://bsky.app/profile/stok33.bsky.social
+                - label: https://stok33.github.io
+                  url: https://stok33.github.io
+            - name: 黒田
+              links:
+                - label: https://bsky.app/profile/krdrailway.gijirail.com
+                  url: https://bsky.app/profile/krdrailway.gijirail.com
+                - label: https://nostter.app/krdrailway@gijirail.com
+                  url: https://nostter.app/krdrailway@gijirail.com
+                - label: https://gijirail.com
+                  url: https://gijirail.com
+            - name: ゆうひまわり
+              links:
+                - label: https://nostter.app/yuuhimawari@yuuhimawariero.net
+                  url: https://nostter.app/yuuhimawari@yuuhimawariero.net
+                - label: https://www.pixiv.net/users/193378
+                  url: https://www.pixiv.net/users/193378
+            - name: たんぐれー
+              links:
+                - label: https://bsky.app/profile/tangure.bsky.social
+                  url: https://bsky.app/profile/tangure.bsky.social
+            - name: 景文日向
+              links:
+                - label: https://bsky.app/profile/hi7ta0515.bsky.social
+                  url: https://bsky.app/profile/hi7ta0515.bsky.social
+            - name: 花湖月子
+              links:
+                - label: https://bsky.app/profile/narhodona.bsky.social
+                  url: https://bsky.app/profile/narhodona.bsky.social
+            - name: 冬溝れい
+              links:
+                - label: https://bsky.app/profile/fuyumizo.com
+                  url: https://bsky.app/profile/fuyumizo.com
+            - name: アルカリ
+              links:
+                - label: https://alcali.theblog.me/
+                  url: https://alcali.theblog.me/
+                - label: https://bsky.app/profile/alkali.bsky.social
+                  url: https://bsky.app/profile/alkali.bsky.social
+                - label: https://x.com/AlkaliTan3
+                  url: https://x.com/AlkaliTan3
+        - role: WEBサイト
+          people:
+            - name: クコ
+              links:
+                - label: https://nostter.app/cuconoki@cuconoki.net
+                  url: https://nostter.app/cuconoki@cuconoki.net
+                - label: https://bsky.app/profile/cuconoki.net
+                  url: https://bsky.app/profile/cuconoki.net
+                - label: https://cuconoki.net/
+                  url: https://cuconoki.net/
+        - role: デザイン・DTP・編集
+          people:
+            - name: よそいち
+              links:
+                - label: https://nostter.app/yosoichi@sksksketch.net
+                  url: https://nostter.app/yosoichi@sksksketch.net
+                - label: https://bsky.app/profile/sksksketch.net
+                  url: https://bsky.app/profile/sksksketch.net
+      samples: 7
+    market_url: https://techbookfest.org/product/sug5CVJ3NYi0iFYz6G9ZpT
+    booth_url: https://nostr-jp.booth.pm/items/5749389
+    description: 分散型SNSである、Nostr、Bluesky、そしてConcurrentをこよなく愛し謳歌するライター陣、イラストレーター陣の熱い想いで作られた、あなたを分散型SNSの世界にいざなうガイドブックです。
 
   - id: tbf15
     title: Hello, Nostr! Yo Bluesky!
@@ -90,6 +635,162 @@ books:
     pdf: pdf/tbf15.pdf
     prices: { paper: null, ebook: null, set: null }
     sort: 15
+    detail:
+      long_description: |-
+        ソーシャルメディアの世界地図に新たな国が描かれ始めています。
+        『X』という新たな名を授かったTwitterと共に、静かに力を蓄えるBlueskyとNostrが、我々の交流の形を静かに変えています。
+
+        この合同誌は、それぞれの特色と未来への道筋を照らし出し、読者の皆様が新たな交流の場を理解し、楽しむためのガイドブックです。
+
+        Nostrの鮮やかな個性とBlueskyの広大な視野、この二つが織り成す新しいソーシャルメディアの世界への招待状を、どうぞお受け取りください。
+      spaces:
+        - event: 技術書典15
+          space: あ05
+      toc:
+        - section: Developerサイド：Hello,Nostr!
+          items:
+            - NIP-01を読む（2023年秋）
+            - Nostrとは何なのか？
+            - 自分で育てる Nostr リレーサーバ
+            - Nostr リレーを活用したデータ保存（NIP-78）
+            - 「Nos本演習でbotとツールを作った話」
+            - 「パブチャへおいでよ！Come on a うにゅうハウス」～Nostrのパブリックチャットについて～
+            - 演習！作ってみよう「日本語TLのぞき窓」
+            - やる夫botを作ってみた
+            - ラズパイで簡単！ 一家に一台 おうちNostrリレー
+        - section: Developerサイド：ひとやすみ
+          items:
+            - 継続的な勉強会開催には何が必要か語り合ってみた！
+        - section: Developerサイド：Yo Bluesky!
+          items:
+            - Bluesky のアーキテクチャとフェデレーションへの展望
+            - ai bot
+            - gihyo.jpにBluesky記事が載るまでの5日間～分散型SNSドリブンのコンテンツ生成の話
+            - わしはワイ推し Vyvyan von Nachthafen
+        - section: Comic&Artサイド
+          items:
+            - NostrちゃんとBlueskyちゃん
+            - YUI
+            - イラストギャラリー
+      members:
+        - role: プロデューサー/ライター
+          people:
+            - name: Shino3
+              links: []
+        - role: ライター/イラストレーター
+          people:
+            - name: ひゅうが霄
+              links:
+                - label: https://showhyuga.blogspot.com/
+                  url: https://showhyuga.blogspot.com/
+            - name: みりめい
+              links:
+                - label: https://millie-may.net
+                  url: https://millie-may.net
+            - name: syui
+              links:
+                - label: https://syui.ai
+                  url: https://syui.ai
+        - role: ライター
+          people:
+            - name: mattn
+              links:
+                - label: https://mattn.kaoriya.net
+                  url: https://mattn.kaoriya.net
+            - name: darashi
+              links:
+                - label: https://darashi.net
+                  url: https://darashi.net
+            - name: Henoya
+              links:
+                - label: https://henoya.com
+                  url: https://henoya.com
+            - name: 電子馬
+              links:
+                - label: https://erechorse.com
+                  url: https://erechorse.com
+            - name: 馮富久
+              links:
+                - label: https://twitter.com/tomihisa
+                  url: https://twitter.com/tomihisa
+            - name: 発火大根
+              links: []
+            - name: かすてらふぃ
+              links:
+                - label: https://c-stellar.net
+                  url: https://c-stellar.net
+            - name: Nighthaven
+              links:
+                - label: https://sites.google.com/view/nightaven/
+                  url: https://sites.google.com/view/nightaven/
+        - role: イラストレーター
+          people:
+            - name: 崇徳
+              links:
+                - label: https://stok33.github.io/
+                  url: https://stok33.github.io/
+            - name: たーごいる
+              links:
+                - label: https://targoyle.jp/
+                  url: https://targoyle.jp/
+            - name: umo
+              links:
+                - label: https://nook.red/
+                  url: https://nook.red/
+            - name: たんぐれー
+              links:
+                - label: https://www.pixiv.net/users/14865321
+                  url: https://www.pixiv.net/users/14865321
+            - name: Alcali
+              links:
+                - label: https://alcali.theblog.me/
+                  url: https://alcali.theblog.me/
+            - name: 黒田
+              links:
+                - label: https://gijirail.com/
+                  url: https://gijirail.com/
+            - name: 逆砂 参角
+              links: []
+            - name: しおん
+              links:
+                - label: https://potofu.me/shion72
+                  url: https://potofu.me/shion72
+        - role: Webサイト
+          people:
+            - name: クコ
+              links:
+                - label: https://cuconoki.net/
+                  url: https://cuconoki.net/
+        - role: デザイナー/DTP/編集
+          people:
+            - name: よそいち
+              links:
+                - label: https://sksksketch.net/
+                  url: https://sksksketch.net/
+        - role: マネージャー
+          people:
+            - name: Hima
+              links:
+                - label: https://sites.google.com/view/himazinn
+                  url: https://sites.google.com/view/himazinn
+            - name: りら
+              links:
+                - label: https://rira224.github.io/
+                  url: https://rira224.github.io/
+        - role: アドバイザー
+          people:
+            - name: kojira
+              links:
+                - label: https://github.com/kojira
+                  url: https://github.com/kojira
+            - name: つるるん
+              links:
+                - label: https://ROBO358.com/
+                  url: https://ROBO358.com/
+      samples: 5
+    market_url: https://techbookfest.org/product/6quLEm85cpd4TMJR17xnVF
+    booth_url: https://booth.pm/ja/items/5255622
+    description: この合同誌はBlueskyとNostr、それぞれの特色と未来への道筋を照らし出し、読者の皆様が新たな交流の場を理解し、楽しむためのガイドブックです。
 
   - id: tbf14
     title: Hello, Nostr!
@@ -100,6 +801,311 @@ books:
     pdf: pdf/tbf14.pdf
     prices: { paper: null, ebook: null, set: null }
     sort: 14
+    detail:
+      long_description: |-
+        Twitterがイーロン・マスクによって買収されたことにより、Twitterの仕様がかつてないほどの激動を見せており、存続を危ぶむ声を各所で耳にするようになりました。
+        そこで、避難所として分散SNSの『Misskey』『Mastodon』『Bluesky』などが注目を浴びています。
+        そんな中、ひときわ異彩を放つ分散SNSのプロトコルがNostrです。
+
+        プロトコル？サービスではないの？
+        SNSなのに『異彩』というのはいったいどういうこと？
+        特殊なのにそこに集まる人とは一体？
+
+        この本はNostrが好きでたまらない人達が書いた本です。
+        あなたが感じた疑問に対する答え、解説をそんな私たちが頑張って書きました。
+        少しでもNostrに興味を持ったあなたも、この一冊を手に一緒にNostrを楽しみませんか？
+      spaces:
+        - event: 技術書典15
+          space: あ05
+        - event: 技術書典14
+          space: う18
+      toc:
+        - section: 01.Nostrの始め方
+          items:
+            - 秘密鍵を作ろう！
+            - プロフィールを整えよう！
+            - 日本リレーで遊ぼう！
+            - クライアント紹介
+            - おすすめのリレー
+            - Lightning Networkを使った投げ銭機能（通称、Zap）の楽しみ方
+        - section: 02.Nostrの仕組み
+          items:
+            - NIP-01を読む
+            - 手を動かして学ぶ Nostrプロトコル
+            - リレーサーバーの概要
+            - bot開発体験記 in Nostr
+        - section: 03.Nostr村の歴史
+          items:
+            - 村の歴史 - なぜ Nostr日本コミュニティが「村」と呼ばれるのか
+            - 関口現象
+            - Made in 村？ 日本で生まれたサービスいろいろ
+            - Botの紹介
+            - jackから日本人への熱いラブコール
+            - Nostr勉強会の歴史
+        - section: 04.Nostr Idol Project
+          items:
+            - Nostr Idol Project とは
+            - Nostr Idol Project のひみつ
+            - Nostr Idol Project 4コマ放送局
+            - Nostr Idol Project 対話系bot
+            - 絵師が見たNostr～Nostrでの創作活動指南～
+        - section: 05.Nostr最新動向
+          items:
+            - Nostrica🇨🇷開催
+            - fiatjafさんのコメント
+            - jackさんのコメント
+            - ジャック・ドーシーさん、日本人コミュニティの一端に触れる。
+            - ジャック・ドーシーさん、日本人たちと🫂を交わす。
+            - Nostrasia開催決定！
+      members:
+        - role: プロデューサー
+          people:
+            - name: Shino3
+              links:
+                - label: https://potofu.me/shino3
+                  url: https://potofu.me/shino3
+                - label: https://twitter.com/SHINOHARATTT
+                  url: https://twitter.com/SHINOHARATTT
+        - role: 筆者
+          people:
+            - name: darashi
+              links:
+                - label: https://darashi.net
+                  url: https://darashi.net
+            - name: U.G.M.
+              links:
+                - label: https://circle-ay.info
+                  url: https://circle-ay.info
+            - name: yutaro
+              links:
+                - label: https://stacksats.jp
+                  url: https://stacksats.jp
+            - name: かすてらふぃ
+              links:
+                - label: https://c-stellar.net
+                  url: https://c-stellar.net
+            - name: こじら
+              links:
+                - label: https://bit.ly/kojira-nostr
+                  url: https://bit.ly/kojira-nostr
+                - label: https://www.youtube.com/@kojiranran
+                  url: https://www.youtube.com/@kojiranran
+            - name: つるるん
+              links:
+                - label: https://ROBO358.com
+                  url: https://ROBO358.com
+            - name: てすら
+              links: []
+            - name: 電子馬
+              links:
+                - label: https://erechorse.com
+                  url: https://erechorse.com
+        - role: イラストレーター
+          people:
+            - name: 青ぎ
+              links:
+                - label: https://yawarakaizon.com/top
+                  url: https://yawarakaizon.com/top
+            - name: あわゆき
+              links:
+                - label: https://awayuki.net/con/
+                  url: https://awayuki.net/con/
+            - name: 崇徳
+              links:
+                - label: https://potofu.me/stok33
+                  url: https://potofu.me/stok33
+            - name: みりめい
+              links:
+                - label: https://millie-may.net
+                  url: https://millie-may.net
+            - name: しおん
+              links:
+                - label: https://potofu.me/shion72
+                  url: https://potofu.me/shion72
+            - name: ゆうひまわり
+              links:
+                - label: https://www.pixiv.net/users/193378
+                  url: https://www.pixiv.net/users/193378
+        - role: Webサイト
+          people:
+            - name: クコ
+              links:
+                - label: https://cuconoki.net/
+                  url: https://cuconoki.net/
+        - role: デザイナー・DTP
+          people:
+            - name: よそいち
+              links:
+                - label: https://sksksketch.net/
+                  url: https://sksksketch.net/
+      links:
+        - page: 26
+          name: Damus
+          url: https://apps.apple.com/jp/app/damus/id1628663131
+        - page: 28
+          name: Amethyst
+          url: https://play.google.com/store/apps/details?id=com.vitorpamplona.amethyst&hl=ja&gl=US
+        - page: 30
+          name: Iris
+          url: https://iris.to/
+        - page: 32
+          name: Snort
+          url: https://snort.social/
+        - page: 34
+          name: Astraea
+          url: https://astraea.mousedev.page/
+        - page: 36
+          name: nostter
+          url: https://nostter.vercel.app/
+        - page: 38
+          name: Rabbit
+          url: https://syusui-s.github.io/rabbit/
+        - page: 40
+          name: BBS on Nostr
+          url: https://bbs-on-nostr.vercel.app/
+        - page: 42
+          name: GARNET
+          url: https://garnet.nostrian.net/
+        - page: 44
+          name: Nostr Feeds
+          url: https://relay-jp.nostr.wirednet.jp/index.html
+        - page: 54
+          name: Wallet of Satoshi
+          url: https://stacksats.jp/wallet-of-satoshi/
+        - page: 54
+          name: Alby
+          url: https://stacksats.jp/alby/
+        - page: 56
+          name: STACK SATS
+          url: https://stacksats.jp
+        - page: 60
+          name: NIPs
+          url: https://github.com/nostr-protocol/nips
+        - page: 60
+          name: nostr - Notes and Other Stuff Transmitted by Relays
+          url: https://github.com/nostr-protocol/nostr
+        - page: 61
+          name: NIP-01 原文
+          url: https://github.com/nostr-protocol/nips/blob/master/01.md
+        - page: 61
+          name: Schnorr signatures standard for the curve `secp256k1`
+          url: https://bips.xyz/340
+        - page: 65
+          name: 手を動かして学ぶ Nostrプロトコル 演習環境
+          url: https://github.com/nostr-jp/learn-nostr-by-crafting
+        - page: 68
+          name: nostr-tools
+          url: https://github.com/nbd-wtf/nostr-tools
+        - page: 86
+          name: Nostr.Band
+          url: https://nostr.band/
+        - page: 86
+          name: Nosaray
+          url: https://nosaray.vercel.app
+        - page: 86
+          name: Nosli
+          url: https://nosli.vercel.app
+        - page: 91
+          name: NostrFlu
+          url: https://heguro.github.io/nostr-following-list-util/
+        - page: 92
+          name: Scrapbox
+          url: https://scrapbox.io/nostr/
+        - page: 92
+          name: のすとら！
+          url: https://nosutora.com
+        - page: 92
+          name: Astraea
+          url: https://astraea.mousedev.page
+        - page: 92
+          name: BBS on Nostr
+          url: https://bbs-on-nostr.vercel.app/
+        - page: 92
+          name: nostrbbs
+          url: https://test.ikeji.ma/nostrbbs/
+        - page: 93
+          name: Nostr検索ポータル
+          url: https://nostr.hoku.in
+        - page: 93
+          name: searchnos
+          url: https://github.com/darashi/searchnos
+        - page: 93
+          name: nostrbuzzs
+          url: https://nostrbuzzs.deno.dev
+        - page: 93
+          name: Nostrends
+          url: https://nostrends.vercel.app
+        - page: 93
+          name: "nostr: post checker"
+          url: https://koteitan.github.io/nostr-post-checker/
+        - page: 93
+          name: NostrFlu
+          url: https://heguro.github.io/nostr-following-list-util/
+        - page: 93
+          name: "#illust tagged notes on Nostr"
+          url: https://nostr-illust.vercel.app
+        - page: 93
+          name: Nosli
+          url: https://nosli.vercel.app
+        - page: 93
+          name: NosTx
+          url: https://nostx.shino3.net
+        - page: 93
+          name: Nosaray
+          url: https://nosaray.vercel.app
+        - page: 94
+          name: Nostr 村放送局 nostradio
+          url: https://nostradio.deno.dev
+        - page: 94
+          name: murasaki
+          url: https://github.com/darashi/murasaki
+        - page: 94
+          name: GARNET
+          url: https://garnet.nostrian.net
+        - page: 94
+          name: nothello
+          url: https://nothello.studiokaiji.com/
+        - page: 94
+          name: Algia
+          url: https://github.com/mattn/algia
+        - page: 94
+          name: nostter
+          url: https://nostter.vercel.app/
+        - page: 94
+          name: rabbit
+          url: https://syusui-s.github.io/rabbit//hello
+        - page: 94
+          name: Nostr Feeds from relay-jp.nostr.wirednet.jp.
+          url: https://relay-jp.nostr.wirednet.jp/
+        - page: 94
+          name: nostr-jp/awesome-nostr-japan
+          url: https://github.com/nostr-jp/awesome-nostr-japan
+        - page: 121
+          name: "#illust tagged notes on Nostr"
+          url: https://nostr-illust.vercel.app/
+        - page: 126
+          name: fiatjafさんのコメント
+          url: https://nostx.shino3.net/note1w5z2hjzwew695xz60xf6ssecustmhr54m65uj9xgeuge0tv0jmrqd8l858
+        - page: 126
+          name: jackさんのコメント
+          url: https://nostx.shino3.net/note136lydhu9yxe2gwuqkj94fzc47cemtndz562yxwg3he2p44sv9qdsgl7jhf
+        - page: 127
+          name: ジャック・ドーシーさん、日本人コミュニティの一端に触れる。
+          url: https://nostx.shino3.net/note1km8hv7ym6fw3r6h6vhfgc9kavsq9dyvlwqcer2sxvxw9kg0hxt3stry02u
+        - page: 128
+          name: ジャック・ドーシーさん、日本人たちと🫂を交わす。
+          url: https://nostx.shino3.net/note1xsze0hw4x4t4ee7mk6lehpkqarxe6t67jcxxwql4q0vhthuc95jqky43mq
+      errata:
+        - target: P51『Broadcast機能』2行目
+          error: プロフィール情報や投稿などが多くのユーザに知られることができます。
+          correct: 多くのユーザにプロフィール情報や投稿などを届けることができます。
+        - target: P51『Broadcast機能』4行目
+          error: ユーザのプロフィール情報や投稿が恐れが少なくなります。
+          correct: ユーザのプロフィール情報や投稿が見れなくなる恐れを減らせます。
+      samples: 5
+    market_url: https://techbookfest.org/product/veGeNq1tNkYFfWnZWgEC72
+    booth_url: https://nostr-jp.booth.pm/items/4781815
+    description: この本はNostrが好きでたまらない人達が書いた本です。少しでもNostrに興味を持ったあなたも、この一冊を手に一緒にNostrを楽しみませんか？
 
   # 無償配布物は価格 0 で数だけ記録する(載せ方は Shino3 さんの回答待ち)
   - id: tbf21-sheet

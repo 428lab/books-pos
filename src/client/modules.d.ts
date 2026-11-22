@@ -1,5 +1,13 @@
-// wrangler.jsonc の rules で *.client.js は文字列(Text モジュール)として読み込む
+// wrangler の rules(Text)で文字列として読み込むモジュール
 declare module "*.client.js" {
-  const text: string;
-  export default text;
+  const src: string;
+  export default src;
+}
+declare module "*.vendor.js" {
+  const src: string;
+  export default src;
+}
+declare module "*.css" {
+  const src: string;
+  export default src;
 }

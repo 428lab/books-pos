@@ -228,14 +228,17 @@
     var ov = $('#overlay');
     $('#ov-total').textContent = yen(data.total_jpy);
     $('#ov-meta').textContent = PAY[data.payment_method] + ' / 購入 ' + data.purchase_id;
-    var qr = $('#ov-qr'), url = $('#ov-url'), note = $('#ov-note');
+    var qr = $('#ov-qr'), url = $('#ov-url'), note = $('#ov-note'), code = $('#ov-code');
     if (data.ticket) {
       qr.innerHTML = data.ticket.qr_svg; qr.hidden = false;
       url.textContent = data.ticket.url; url.hidden = false;
+      // QR が読めないときは、このコードをトップページの入力欄に打ってもらう
+      if (code) { code.textContent = 'ダウンロードコード ' + (data.ticket.code || ''); code.hidden = !data.ticket.code; }
       note.textContent = 'お客さまにこの QR を読んでもらってください。期限は ' + data.ticket.exp_label + ' までです。';
       $('#ov-copy').hidden = false;
     } else {
       qr.hidden = true; url.hidden = true; $('#ov-copy').hidden = true;
+      if (code) code.hidden = true;
       note.textContent = '紙のみのお買い上げ。ダウンロード券はありません。';
     }
     $('#ov-void').hidden = false;

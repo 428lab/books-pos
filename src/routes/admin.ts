@@ -9,6 +9,7 @@ import posClient from "../client/pos.client.js";
 import swClient from "../client/sw.client.js";
 import { type AppEnv, nowSec } from "../env";
 import { publicBaseUrl } from "../lib/base-url";
+import { formatCode } from "../lib/code";
 import { ID_RE } from "../lib/id";
 import { activeTicketFor, createPurchase, PAYMENT_METHODS, type PaymentMethod, PurchaseError, voidPurchase } from "../lib/purchase";
 import { coverUrl, dateJa, dateTimeJa, layout, yen } from "../views/layout";
@@ -127,7 +128,14 @@ app.post("/api/purchases", async (c) => {
         created_at: result.created_at,
         duplicate: result.duplicate,
         ticket: result.ticket
-          ? { token: result.ticket.token, exp: result.ticket.exp, exp_label: dateJa(result.ticket.exp), url: result.ticket.url, qr_svg: qrSvg(result.ticket.url) }
+          ? {
+              token: result.ticket.token,
+              code: formatCode(result.ticket.token),
+              exp: result.ticket.exp,
+              exp_label: dateJa(result.ticket.exp),
+              url: result.ticket.url,
+              qr_svg: qrSvg(result.ticket.url),
+            }
           : null,
       },
       result.duplicate ? 200 : 201,
@@ -183,6 +191,7 @@ app.get("/purchases/:id", async (c) => {
     ? html`<div class="card stack">
         <div class="qr">${raw(qrSvg(ticket.url))}</div>
         <p class="small muted">期限 ${dateJa(ticket.exp)} まで</p>
+        <p>ダウンロードコード <b style="font-size:20px;letter-spacing:.06em">${formatCode(ticket.token)}</b></p>
         <code>${ticket.url}</code>
       </div>`
     : ""}

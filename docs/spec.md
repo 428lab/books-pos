@@ -21,6 +21,8 @@
 | 商品の形 | 本ごとに「紙」「電子」「紙 + 電子セット」のバリアント。無償配布物は価格 0 の品目として数だけ記録 |
 | 管理者の認証 | `/admin` 配下は Cloudflare Access の Google ログイン。メンバーのメールを許可リストに入れる。認証コードは書かない |
 | 技術書典後払い | 決済手段のひとつとして数だけ記録し、券は発行しない。配信は技術書典側に任せる |
+| 公開面 | 旧サイト `books.428lab.net`(`428lab/books`、Astro 製の既刊紹介ページ)はこの Worker に統合する。見た目と機能は旧サイトをそのまま継承し(SCSS・HTML の構造・Swiper の挙動を移植)、新しいデザインは起こさない。DNS 移管後にカスタムドメインを向ければ旧サイトは役目を終える(2026-11-22 追加、2026-11-23 に継承と決定) |
+| ダウンロードコード | QR が読めない人向けに、券のトークン(10 文字)をコードとしてトップの入力欄から打てるようにする。入力は DB で引いて署名付き URL に送り直すだけで、守りは署名付き URL 側の検証をそのまま使う(2026-11-22 追加) |
 | sales-aggregator との関係 | 自動連携はしない。イベント別・決済手段別・商品別の集計を CSV で出せるようにして、月次集計は手で転記する |
 
 ## 部品
@@ -29,7 +31,7 @@
 2. **券の発行**: 電子版を含む購入には券を 1 枚作り、QR を画面に大きく出す。紙だけの購入には出さない。
 3. **購入者ページ(`/d/:token`)**: 買った本の一覧、ダウンロードボタン、残り回数と期限、「この URL を自分のメールに送る」フォーム。
 4. **配信**: PDF は非公開の R2 バケットに置く。ダウンロードは必ず Worker を通し、検証してから R2 のオブジェクトをストリームで返す。R2 の公開 URL は作らない。
-5. **公開カタログ(`/`)**: 本の一覧(表紙、タイトル、回、価格、購入先のリンク)。既刊管理の見せ場。
+5. **公開面(`/`、`/book/:id`)**: 旧サイト books.428lab.net をそのまま継承する。トップはメインビジュアル(スライド)、お知らせ、新作、既刊一覧に「ダウンロードコードをお持ちの方」の入力欄を添える。書籍詳細は旧サイトの個別ページと同じ項目(長い紹介文、出展スペース、紙面サンプルのモーダル、目次、書いた人たち、本誌内で紹介したサイト、正誤情報、SNS シェア)。表紙は `/covers/*`、紙面サンプルは `/samples/*`、ロゴ・アイコン・メインビジュアルは `/site/*` で配信する。作りは「公開面の作り」の節に。
 6. **集計(`/admin/report`)**: イベント別の数と金額。CSV 出力。
 
 ## データモデル(D1)
@@ -37,7 +39,10 @@
 ```sql
 books          (id TEXT PK, slug TEXT UNIQUE, title TEXT, subtitle TEXT, event_label TEXT,
                 event_no INTEGER, published_on TEXT, cover_key TEXT, pdf_key TEXT,
-                is_active INTEGER, sort INTEGER)
+                is_active INTEGER, sort INTEGER,
+                description TEXT, market_url TEXT, booth_url TEXT,   -- 公開面の紹介文と購入先(0002)
+                detail_json TEXT)   -- 書籍詳細(長い紹介文・目次・書いた人など)の JSON。形は src/lib/catalog.ts の BookDetail(0003)
+code_attempts  (id INTEGER PK, ip_hash TEXT, attempted_at INTEGER)   -- ダウンロードコード入力の失敗記録(0003)
 variants       (id TEXT PK, book_id TEXT, kind TEXT CHECK(kind IN ('paper','ebook','set')),
                 price_jpy INTEGER, is_active INTEGER)
 events         (id TEXT PK, name TEXT, starts_on TEXT, ends_on TEXT)
@@ -67,7 +72,7 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 
 - `exp` は発行時に「購入日から 365 日」を計算した絶対時刻。検証は `exp > now` と署名一致だけ。購入時刻は `purchases.created_at` にある。
 - `k` は鍵の世代番号。鍵は `SIGNING_KEYS`(JSON `{"1":"<base64>"}`)と `SIGNING_KEY_CURRENT` を wrangler の secret に持つ。入れ替えても古い券は死なない。
-- URL に本の ID や価格は載せない。すべて `tokens → purchases → purchase_items` から引く。
+- 発行する URL の末尾には `&b=tbf21,tbf20` のように買った電子版の本の id を付ける(2026-11-22 追加)。これは URL を見れば何の券か分かるための手がかりで、署名には含めず、権限の判断にも使わない。落とせる本は必ず `tokens → purchases → purchase_items` から引くので、`b` を書き換えても落とせる本は増えない(テストあり)。価格は載せない。
 - **署名だけで完結させず、必ず DB を引く**。署名は偽造を防ぎ、DB は失効(`revoked_at`)と回数制限を可能にする。
 - 検証の順番: 形式 → `exp > now` → 署名(定数時間比較)→ `tokens` にあり失効していない → 購入が存在 → ページ表示。
 - ファイル取得は `POST /d/{token}/files/{bookId}`。同じ検証に加えて `downloads` の件数が `max_downloads_per_book` 未満なら、R2 から `Content-Disposition: attachment` でストリームする。PDF は 24〜89 MB あるので、バッファせずストリームで返す。
@@ -88,12 +93,32 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 - 「この URL を自分に送る」: メールアドレスを入れると Resend で同じ URL を送る。第 1 段階では紐づけはせず、送るだけ。券ごとに 1 日 3 通まで。`mail_log` にはアドレスのハッシュだけ残す。
 - Resend の送信元ドメインは 428lab.net の DNS が Cloudflare に来てから設定する。それまでは Resend の検証用ドメインで動作確認のみ。
 
+## ダウンロードコード
+
+- コードは券のトークンそのもの(10 文字、`abcdefghjkmnpqrstuvwxyz23456789` の文字だけ)。画面では `vzeck-q7dmk` のように 5-5 で区切って出す。POS の QR の下、購入の再表示ページ、購入者ページに出す。
+- 入力はトップの `POST /code`。大文字・ハイフン・空白・全角は吸収する。形が違えば 400、DB に無ければ 404(どちらもトップを入力つきで返す)。
+- 合えば `tokens.exp` と `tokens.key_id` から署名付き URL を組み直し(`b` 付き)、303 で `/d/...` に送る。失効・期限切れ・購入の取り消しはそこで判定し 410 になる。コード側で先回りして判定しない(どの URL から来ても同じ検証を通す)。
+- 守り: トークンは 31^10 ≈ 2^49 通りで推測できないが、署名無しで DB を引く入口になるので失敗回数で止める。失敗は IP のハッシュで `code_attempts` に記録し、15 分に 10 回失敗した IP は 429(正しいコードでも)。成功は記録しない。古い記録は失敗を記録するついでに消す。
+- `GET /?code=xxxxx-xxxxx` で入力欄を埋めておける(キャッシュしない)。QR が読めない人に口頭で伝える、メールに書く、といった使い方のため。
+
+## 公開面の作り(旧サイトの継承)
+
+- **スタイル**: 旧サイトの SCSS(FLOCSS 風、約 1,700 行)を `src/styles/` に置き、`npm run build:css`(sass)で `src/client/site.css` にコンパイルする。Worker はこれをテキストモジュールとして読み、`/assets/site.css` で配信する(ETag は内容のハッシュ。テンプレートは `assetUrl()` で `?v=` 付きの URL を使う)。コンパイル結果もコミットする。
+- **HTML**: 旧サイトのコンポーネント(Header / MainVisual / News / NewBook / Backno / 書籍詳細の各セクション / Sample モーダル / フッタ)をクラス名と入れ子ごと `hono/html` に写す。
+- **JS**: メインビジュアル(fade、自動送り)と紙面サンプルのモーダルは旧サイトと同じ Swiper。`npm install` の postinstall で `node_modules/swiper` から `src/client/vendor/`(gitignore)にコピーし、`/assets/swiper.js` と `/assets/swiper.css` で配信する。CDN は使わない。ページ固有の JS は `src/client/site.client.js` → `/assets/site.js`。
+- **画像**: ロゴ・アイコン・背景・OGP・favicon・メインビジュアル・本ごとの OGP は R2 の `site/` に置き(`scripts/upload-pdfs.sh site`、元は `inbox/site/`)、`/site/*` と `/favicon.ico` で配信する。公開するのは `covers/`・`samples/`・`site/` の 3 つの prefix だけ。
+- **トップのデータ**: 本のマスタ以外(メインビジュアルの画像一覧、お知らせ)は旧サイトと同じく手書きの `data/site.json`。Worker にバンドルされるので、直したらデプロイで反映する。
+- **メインビジュアル画像**: 旧サイトの画像(tbf15〜18)は `inbox/site/mv/` に取り込んだ。新しい本の画像ができるまでは `scripts/make-mv-banner.sh <id> "<題名>" "<ラベル>"` が表紙から 1600×680 と 800×1019 の代用画像を作る。
+- **旧 URL**: `/book/001`〜`/book/005`(末尾スラッシュ付きも)は新しい id へ 301。共有済みのリンクと検索結果を生かす。
+- 管理画面(POS・集計・購入の再表示)は公開面のスタイルを使わず、今までどおり小さな組み込み CSS のまま。
+
 ## 初期データ
 
 - 本のマスタ: `~/Project/techbookfest-21-oshinagaki/books.yaml`(tbf18〜21。タイトル、表紙、仕様、確定価格)と `~/Project/techbookfest-qr/data.yaml`(tbf14〜19 の PDF とサムネイル)。
 - 価格(お品書きで確定済み): 新刊 tbf21 は紙 1,500 円・電子 1,000 円。tbf18〜20 は紙 1,000 円・電子 500 円。tbf14〜17 の価格とセット価格は未確定。
 - PDF: `~/Project/techbookfest-21/ebook.pdf`、`~/Project/techbookfest-20/ebook.pdf`、`~/Project/techbookfest-19/ebook.pdf`、`~/Project/techbookfest-qr/books/tbf14〜19.pdf`。
 - 投入は `scripts/seed.ts`(D1)と `scripts/upload-pdfs.sh`(R2、wrangler r2 object put)で行う。PDF 自体はリポジトリに入れない。
+- 旧サイト(`428lab/books`、Astro)の書籍データは `scripts/import-astro.ts <クローン先>` で `data/books.yaml` の `detail`(長い紹介文・出展スペース・目次・書いた人・リンク・正誤表・サンプル枚数)と `market_url` / `booth_url` / `description`(未設定のときだけ)に取り込む。紙面サンプル画像は `inbox/samples/<id>/<n>.webp` に集め、`scripts/upload-pdfs.sh samples` で R2 の `samples/` に置く。対応は 001→tbf14、002→tbf15、003→tbf16、004→tbf17、005→tbf18。価格は取り込まない(`prices` が正)。
 
 ## 第 1 段階でやらないこと
 
@@ -115,6 +140,7 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 5. Resend 送信。
 6. 初期データ投入スクリプト。
 7. オフラインキュー(PWA)。
+8. 公開面の作り込み(2026-11-22 追加): 旧サイトからの移行(書籍詳細、`import-astro.ts`)、ダウンロードコード入力、券の URL の `b`。2026-11-23 に「新デザイン 3 案」ではなく旧サイトの見た目と機能をそのまま継承すると決め、SCSS・Swiper・画像・お知らせの移植に切り替えた。
 
 ## 決めた経緯(2026-11-22 の相談から)
 

@@ -69,6 +69,16 @@ describe("購入者ページ /d/:token", () => {
     expect((await get(other)).status).toBe(404);
   });
 
+  it("URL の b= は手がかりにすぎず、書き換えても落とせる本は増えない", async () => {
+    const t = await seedTicket(); // 買ったのは tbf21 の電子版だけ
+    const forged = `${t.path}&b=tbf21,tbf20`;
+    const page = await get(forged);
+    expect(page.status).toBe(200);
+    expect(await page.text()).not.toContain("More 分散型SNS");
+    expect((await download(forged, "tbf20")).status).toBe(404);
+    expect(await downloadCount(t.token, "tbf20")).toBe(0);
+  });
+
   it("紙だけの購入の券には落とせる本がない", async () => {
     const t = await seedTicket({ paperOnly: true });
     const res = await get(t.path);

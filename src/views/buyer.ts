@@ -1,6 +1,11 @@
-import { html } from "hono/html";
+/**
+ * 購入者ページ(電子版のダウンロード)と券のエラーページ。
+ * 旧サイトに無いページなので、旧サイトの部品の作法(英語メイン + 日本語サブの見出し、白い角丸の箱、赤い丸ボタン)で組む。
+ * スタイルは src/styles/object/project/_buyer-page.scss。
+ */
+import { html, raw } from "hono/html";
 import type { DownloadableBook, TicketRow } from "../lib/ticket";
-import { coverUrl, dateJa, type Html, layout } from "./layout";
+import { coverUrl, dateJa, type Html, siteHeader, siteLayout } from "./layout";
 
 export type MailStatus = "sent" | "invalid" | "limit" | "error";
 
@@ -11,51 +16,63 @@ const MAIL_NOTICE: Record<MailStatus, string> = {
   error: "送信できませんでした。しばらくしてからもう一度お試しください。",
 };
 
-export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; ticketPath: string; mailStatus?: MailStatus }): Html {
+const DL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`;
+
+export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; ticketPath: string; mailStatus?: MailStatus; code: string }): Html {
   const { ticket, books } = p;
   const query = p.ticketPath.includes("?") ? p.ticketPath.slice(p.ticketPath.indexOf("?")) : "";
-  const body = html`
-<div class="wrap stack">
-  <header>
-    <p class="muted small">四谷ラボ(428lab)</p>
-    <h1>電子版のダウンロード</h1>
-    <p class="muted small">${ticket.event_name} でのご購入。期限: ${dateJa(ticket.exp)} まで</p>
-  </header>
-  ${books.length === 0 ? html`<p class="card">この券で落とせる電子版はありません。</p>` : ""}
-  <ul class="stack" style="list-style:none;margin:0;padding:0">
-    ${books.map((b) => {
-      const remaining = Math.max(0, ticket.max_downloads_per_book - b.downloaded);
-      const cover = coverUrl(b.cover_key);
-      return html`<li class="card row">
-        ${cover ? html`<img class="cover" src="${cover}" alt="">` : html`<div class="nocover"></div>`}
-        <div style="flex:1;min-width:0" class="stack">
-          <div>
-            <h2>${b.title}</h2>
-            ${b.subtitle ? html`<p class="muted small">${b.subtitle}</p>` : ""}
-            ${b.event_label ? html`<p class="muted small">${b.event_label}</p>` : ""}
-          </div>
-          <form method="post" action="/d/${ticket.id}/files/${b.id}${query}" data-remaining="${remaining}">
-            <button class="btn-primary" type="submit" ${remaining <= 0 ? "disabled" : ""}>PDF をダウンロード</button>
-            <p class="small muted" style="margin-top:6px">残り <span class="remaining">${remaining}</span> 回 / ${ticket.max_downloads_per_book} 回</p>
+  const body = html`${siteHeader(false)}
+<div class="p-buyer-wrap">
+  <div class="p-buyer">
+    <h1 class="c-book-head p-buyer-head">
+      <span class="c-book-head__main">Download</span>
+      <span class="c-book-head__sub">電子版のダウンロード</span>
+    </h1>
+    <p class="p-buyer-lead">${ticket.event_name} でのご購入ありがとうございます。下のボタンから PDF を保存してください。</p>
+
+    ${books.length === 0 ? html`<p class="p-buyer-empty">この券で落とせる電子版はありません。</p>` : ""}
+    <ul class="p-buyer-list">
+      ${books.map((b) => {
+        const remaining = Math.max(0, ticket.max_downloads_per_book - b.downloaded);
+        const cover = coverUrl(b.cover_key);
+        return html`<li class="p-buyer-item">
+        <div class="p-buyer-item__media">
+          ${cover
+            ? html`<img src="${cover}" alt="${b.title} の表紙">`
+            : html`<div class="c-cover-placeholder" role="img" aria-label="${b.title}(表紙の画像はありません)"><span class="c-cover-placeholder__title" aria-hidden="true">${b.title}</span><span class="c-cover-placeholder__brand" aria-hidden="true">四谷ラボ</span></div>`}
+        </div>
+        <div class="p-buyer-item__detail">
+          ${b.event_label ? html`<p class="p-buyer-item__event">${b.event_label}</p>` : ""}
+          <h2 class="p-buyer-item__title">${b.subtitle ? html`${b.title}<br>${b.subtitle}` : b.title}</h2>
+          <form method="post" action="/d/${ticket.id}/files/${b.id}${query}" data-remaining="${remaining}" class="p-buyer-item__form">
+            <button class="btn-primary" type="submit" ${remaining <= 0 ? "disabled" : ""}>${raw(DL_ICON)}PDF をダウンロード</button>
+            <p class="p-buyer-item__left">残り <span class="remaining">${remaining}</span> 回 / ${ticket.max_downloads_per_book} 回</p>
           </form>
         </div>
       </li>`;
-    })}
-  </ul>
-  <section class="card stack small">
-    <p>この URL は購入者ご本人のものです。他の人に送らないでください。あとで落とせるよう、このページをブックマークしておくと安心です。</p>
-  </section>
-  <section class="card stack small" id="mail">
-    <form method="post" action="/d/${ticket.id}/mail${query}" class="stack">
-      <label for="email"><b>この URL を自分のメールに送る</b></label>
-      ${p.mailStatus ? html`<p class="notice ${p.mailStatus === "sent" ? "notice-ok" : ""}">${MAIL_NOTICE[p.mailStatus]}</p>` : ""}
-      <div class="row">
-        <input type="email" id="email" name="email" required placeholder="you@example.com" autocomplete="email" inputmode="email" maxlength="254">
-        <button type="submit">送る</button>
-      </div>
-      <p class="muted">1 日 3 通まで。アドレスは保存せず、送った記録だけ残します。</p>
-    </form>
-  </section>
+      })}
+    </ul>
+
+    <section class="p-buyer-code" aria-label="ダウンロードコードと期限">
+      <dl class="p-buyer-code__unit"><dt>ダウンロードコード</dt><dd class="p-buyer-code__code">${p.code}</dd></dl>
+      <dl class="p-buyer-code__unit"><dt>ダウンロード期限</dt><dd class="p-buyer-code__exp">${dateJa(ticket.exp)} まで</dd></dl>
+      <p class="p-buyer-code__note">トップページの「ダウンロードコードをお持ちの方」にこのコードを入れると、いつでもこのページを開けます。</p>
+    </section>
+
+    <p class="p-buyer-caution">この URL とコードは購入者ご本人のものです。他の人に送らないでください。あとで落とせるよう、ブックマークしておくと安心です。</p>
+
+    <section class="p-buyer-mail" id="mail">
+      <form method="post" action="/d/${ticket.id}/mail${query}">
+        <label class="p-buyer-mail__label" for="email">この URL を自分のメールに送る</label>
+        ${p.mailStatus ? html`<p class="p-buyer-mail__notice${p.mailStatus === "sent" ? " is-ok" : ""}" role="status">${MAIL_NOTICE[p.mailStatus]}</p>` : ""}
+        <div class="p-buyer-mail__field">
+          <input type="email" id="email" name="email" required placeholder="you@example.com" autocomplete="email" inputmode="email" maxlength="254">
+          <button class="p-buyer-btn p-buyer-btn--small" type="submit">送る</button>
+        </div>
+        <p class="p-buyer-mail__note">1 日 3 通まで。アドレスは保存せず、送った記録だけ残します。</p>
+      </form>
+    </section>
+  </div>
 </div>
 <script>
 document.querySelectorAll('form[data-remaining]').forEach(function(f){
@@ -67,15 +84,24 @@ document.querySelectorAll('form[data-remaining]').forEach(function(f){
   });
 });
 </script>`;
-  return layout({ title: "電子版のダウンロード | 428lab books", body });
+  // 券の URL は共有させない: SHARE を出さず、検索にも載せない
+  return siteLayout({ title: "電子版のダウンロード", path: "/", body, robots: "noindex", share: false });
 }
 
 export function ticketErrorPage(p: { title: string; detail: string }): Html {
-  const body = html`
-<div class="wrap stack">
-  <p class="muted small">四谷ラボ(428lab)</p>
-  <h1>${p.title}</h1>
-  <p class="card">${p.detail}</p>
+  const body = html`${siteHeader(false)}
+<div class="p-buyer-wrap">
+  <div class="p-buyer p-buyer--error">
+    <h1 class="c-book-head p-buyer-head">
+      <span class="c-book-head__main">Sorry</span>
+      <span class="c-book-head__sub">${p.title}</span>
+    </h1>
+    <p class="p-buyer-lead">${p.detail}</p>
+    <div class="p-buyer-acts">
+      <a class="p-buyer-btn" href="/#code">コードを入れ直す</a>
+      <a class="p-buyer-btn p-buyer-btn--ghost" href="/">トップへ</a>
+    </div>
+  </div>
 </div>`;
-  return layout({ title: `${p.title} | 428lab books`, body });
+  return siteLayout({ title: p.title, path: "/", body, robots: "noindex", share: false });
 }

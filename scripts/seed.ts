@@ -32,6 +32,8 @@ type BookYaml = {
   description?: string | null;
   market_url?: string | null;
   booth_url?: string | null;
+  /** 書籍詳細(長い紹介文・目次・書いた人など)。形は src/lib/catalog.ts の BookDetail。そのまま JSON で保存する */
+  detail?: Record<string, unknown> | null;
   prices?: Partial<Record<Kind, number | null>>;
   active?: boolean;
   sort?: number;
@@ -81,6 +83,14 @@ function validate(data: Data): void {
     if (b.published_on && !DATE_RE.test(String(b.published_on))) fail(`本 ${b.id} の published_on が YYYY-MM-DD ではありません`);
     if (b.cover && !/^covers\/[A-Za-z0-9._-]+$/.test(b.cover)) fail(`本 ${b.id} の cover は covers/ 配下にしてください`);
     if (b.pdf && !/^pdf\/[A-Za-z0-9._-]+\.pdf$/.test(b.pdf)) fail(`本 ${b.id} の pdf は pdf/ 配下の .pdf にしてください`);
+    if (b.detail !== undefined && b.detail !== null) {
+      if (typeof b.detail !== "object" || Array.isArray(b.detail)) fail(`本 ${b.id} の detail はマップにしてください`);
+      const s = b.detail.samples;
+      if (s !== undefined && (!Number.isInteger(s) || (s as number) < 0 || (s as number) > 30)) fail(`本 ${b.id} の detail.samples は 0〜30 の整数にしてください`);
+      for (const k of ["spaces", "toc", "members", "links", "errata"]) {
+        if (b.detail[k] !== undefined && !Array.isArray(b.detail[k])) fail(`本 ${b.id} の detail.${k} は配列にしてください`);
+      }
+    }
     for (const [kind, price] of Object.entries(b.prices ?? {})) {
       if (!KINDS.includes(kind as Kind)) fail(`本 ${b.id} の価格の種類が不正: ${kind}`);
       if (price !== null && (!Number.isInteger(price) || (price as number) < 0)) fail(`本 ${b.id} の ${kind} の価格が不正: ${price}`);
@@ -97,21 +107,21 @@ function toSql(data: Data): string {
     data.events.map((e) => `  (${q(e.id)}, ${q(e.name)}, ${q(e.starts_on ?? null)}, ${q(e.ends_on ?? null)})`).join(",\n"),
     "ON CONFLICT(id) DO UPDATE SET name = excluded.name, starts_on = excluded.starts_on, ends_on = excluded.ends_on;",
     "",
-    "INSERT INTO books (id, slug, title, subtitle, event_label, event_no, published_on, cover_key, pdf_key, description, market_url, booth_url, is_active, sort) VALUES",
+    "INSERT INTO books (id, slug, title, subtitle, event_label, event_no, published_on, cover_key, pdf_key, description, market_url, booth_url, detail_json, is_active, sort) VALUES",
     data.books
       .map(
         (b) =>
           `  (${[
             q(b.id), q(b.slug ?? b.id), q(b.title), q(b.subtitle ?? null), q(b.event_label ?? null), q(b.event_no ?? null),
             q(b.published_on ? String(b.published_on) : null), q(b.cover ?? null), q(b.pdf ?? null), q(b.description ?? null),
-            q(b.market_url ?? null), q(b.booth_url ?? null), q(b.active ?? true), q(b.sort ?? 0),
+            q(b.market_url ?? null), q(b.booth_url ?? null), q(b.detail ? JSON.stringify(b.detail) : null), q(b.active ?? true), q(b.sort ?? 0),
           ].join(", ")})`,
       )
       .join(",\n"),
     "ON CONFLICT(id) DO UPDATE SET",
     "  slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, event_label = excluded.event_label,",
     "  event_no = excluded.event_no, published_on = excluded.published_on, cover_key = excluded.cover_key, pdf_key = excluded.pdf_key,",
-    "  description = excluded.description, market_url = excluded.market_url, booth_url = excluded.booth_url,",
+    "  description = excluded.description, market_url = excluded.market_url, booth_url = excluded.booth_url, detail_json = excluded.detail_json,",
     "  is_active = excluded.is_active, sort = excluded.sort;",
     "",
   ];

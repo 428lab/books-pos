@@ -50,6 +50,15 @@ describe("署名", () => {
     const url = buildTicketUrl("https://books.428lab.net", "abcdefghjk", 1800000000, "1", "x".repeat(22));
     expect(url).toBe("https://books.428lab.net/d/abcdefghjk?exp=1800000000&k=1&sig=" + "x".repeat(22));
   });
+  it("買った本の id を渡すと末尾に b= が付く。id の形でないものは落とす", async () => {
+    const sig = "x".repeat(22);
+    expect(buildTicketUrl("https://books.428lab.net", "abcdefghjk", 1800000000, "1", sig, ["tbf21", "tbf20"])).toBe(
+      `https://books.428lab.net/d/abcdefghjk?exp=1800000000&k=1&sig=${sig}&b=tbf21,tbf20`,
+    );
+    expect(buildTicketUrl("https://books.428lab.net", "abcdefghjk", 1800000000, "1", sig, ["tbf21", "../x", "A B"])).toBe(
+      `https://books.428lab.net/d/abcdefghjk?exp=1800000000&k=1&sig=${sig}&b=tbf21`,
+    );
+  });
 });
 
 describe("checkSignature", () => {

@@ -4,12 +4,15 @@
 仕様は [docs/spec.md](docs/spec.md)。
 
 - Cloudflare Workers(Hono, TypeScript)+ D1 + R2。メールは Resend
-- `/` … 公開カタログ(表紙、タイトル、回、価格、購入先リンク)
+- `/` … 公開面のトップ(旧 books.428lab.net の後継)。新作と既刊一覧、ダウンロードコードの入力欄(`POST /code`)
+- `/book/:id` … 書籍詳細(長い紹介文、出展スペース、紙面サンプル、目次、書いた人たち、正誤情報)。id でも slug でも開ける
 - `/admin` … POS(本番では Cloudflare Access の後ろに置く)。PWA で、通信できないあいだの確定は端末のキューに積んで後で送る
 - `/admin/purchases/:id` … 購入の再表示(QR をもう一度出す、取り消す)
 - `/admin/report` … イベント別の集計。`/admin/report.csv` で 1 購入 1 品目の CSV
-- `/d/:token?exp&k&sig` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る
-- `/covers/*` … 表紙(公開)。PDF は Worker を通さないと出ない
+- `/d/:token?exp&k&sig&b` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る。`b` は買った本の id の手がかりで権限には使わない
+- `/covers/*`、`/samples/*`、`/site/*` … 表紙・紙面サンプル・ロゴやメインビジュアル(公開)。PDF は Worker を通さないと出ない
+- `/assets/*` … 公開面の CSS(`src/styles` を sass でビルドしたもの)、クライアント JS、同梱の Swiper
+- `/book/001`〜`/book/005` … 旧サイトの URL。新しい id へ 301
 
 ## ローカルで動かす
 
@@ -19,8 +22,10 @@ cp .dev.vars.example .dev.vars        # SIGNING_KEYS に 32 バイト以上の�
 npm run db:migrate:local              # D1 のマイグレーション
 npm run db:seed:local                 # data/books.yaml → D1(scripts/seed.ts)
 scripts/prepare-inbox.sh              # 隣のリポジトリから表紙と PDF を inbox/ に集める(inbox/ はコミットしない)
-scripts/upload-pdfs.sh --local        # inbox/ をローカル R2 に入れる
+scripts/upload-pdfs.sh --local        # inbox/ をローカル R2 に入れる(covers / samples / site / pdf)
+npm run build:css                     # src/styles(SCSS)→ src/client/site.css。SCSS を直したら必ず
 npm run dev                           # http://localhost:8787/admin が POS
+npm run dev:lan                       # 同上を 0.0.0.0 で待ち受け。同じ LAN のスマホから http://<Mac の IP>:8787/admin で開ける
 ```
 
 鍵の生成例:
@@ -36,12 +41,16 @@ npm test          # vitest(@cloudflare/vitest-plugin で workerd 上で走る)
 npm run typecheck
 ```
 
-`test/sign.test.ts` が署名の発行と検証、`test/download.test.ts` が購入者ページと配信(期限切れ・署名不一致・失効・回数超過)、`test/purchase.test.ts` が POS の購入 API と取り消し、`test/mail.test.ts` がメール送信と 1 日 3 通の制限、`test/report.test.ts` が集計と CSV。
+`test/sign.test.ts` が署名の発行と検証、`test/download.test.ts` が購入者ページと配信(期限切れ・署名不一致・失効・回数超過・`b` の書き換え)、`test/purchase.test.ts` が POS の購入 API と取り消し、`test/mail.test.ts` がメール送信と 1 日 3 通の制限、`test/report.test.ts` が集計と CSV、`test/code.test.ts` がダウンロードコードの照合と失敗回数制限、`test/catalog.test.ts` が公開面。
 
 ## 本のマスタ
 
-[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・価格(紙 / 電子 / セット)を持つ。
+[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・価格(紙 / 電子 / セット)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。
 直したら `node scripts/seed.ts --write` で [scripts/seed.sql](scripts/seed.sql) を作り直し、`--apply --local`(本番は `--apply --remote --yes`)で D1 に流す。何度流しても同じ結果になる。
+
+旧サイト(428lab/books、Astro)の内容は `node scripts/import-astro.ts <クローン先>` で tbf14〜18 の `detail` と購入先リンクに取り込める(価格は触らない)。紙面サンプルは `inbox/samples/<id>/<n>.webp` に集まるので `scripts/upload-pdfs.sh --local samples` で R2 に置く。
+
+トップのメインビジュアルとお知らせは [data/site.json](data/site.json) に手で書く(旧サイトの `index.json` と `news.json` に相当)。メインビジュアルの画像は `inbox/site/mv/<id>-pc.(webp|png)`(1600×680)と `<id>-sp.(webp|png)`(800×1019)を `scripts/upload-pdfs.sh --local site` で R2 に置く。新しい本の画像がまだ無いときは `scripts/make-mv-banner.sh tbf21 "題名" "技術書典21 新刊"` で表紙から代用画像を作れる。
 
 ## 置き場
 
@@ -52,7 +61,15 @@ npm run typecheck
 | `src/lib/purchase.ts` | 購入の記録、券の発行、取り消し |
 | `src/routes/download.ts` | `/d/:token` と配信 |
 | `src/routes/admin.ts` | POS 画面と管理 API |
-| `src/routes/catalog.ts` | 公開カタログと表紙の配信 |
+| `src/routes/catalog.ts` | 公開面(トップ、書籍詳細、`POST /code`)と表紙・サンプル・サイト画像の配信、旧 URL の転送 |
+| `src/routes/assets.ts` | `/assets/*`(ビルド済み CSS、クライアント JS、Swiper) |
+| `src/styles/` | 旧サイトから持ってきた SCSS。`npm run build:css` で `src/client/site.css` へ |
+| `src/client/site.client.js` | 公開面の JS(メインビジュアル、紙面サンプルのモーダル) |
+| `src/client/vendor/` | postinstall で node_modules からコピーする Swiper(gitignore) |
+| `src/lib/site.ts` / `data/site.json` | トップのメインビジュアルとお知らせ(手書き) |
+| `scripts/make-mv-banner.sh` | 表紙からメインビジュアルの代用画像を作る |
+| `src/lib/catalog.ts` | 公開面のデータ(本の一覧と `detail_json` の形) |
+| `src/lib/code.ts` | ダウンロードコードの正規化・照合・失敗回数制限 |
 | `src/routes/report.ts` | 集計と CSV |
 | `src/lib/mail.ts` | Resend でのメール送信(MAIL_DRY_RUN=1 でログだけ) |
 | `src/client/pos.client.js` | POS のクライアント(オフラインキュー込み)。`/admin/pos.js` として配信 |
