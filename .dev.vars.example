@@ -1,0 +1,12 @@
+# ローカル開発用の secret。コピーして .dev.vars にする(.dev.vars はコミットしない)。
+# 本番は wrangler secret put SIGNING_KEYS / SIGNING_KEY_CURRENT で入れる。
+#
+# SIGNING_KEYS: 署名鍵の束。{"<世代番号>": "<32 バイト以上の乱数を base64>"}
+#   生成例: node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))'
+# SIGNING_KEY_CURRENT: いま発行に使う世代番号。鍵を入れ替えるときは新しい世代を足してここを進める(古い券は死なない)
+SIGNING_KEYS={"1":"REPLACE_WITH_BASE64_KEY"}
+SIGNING_KEY_CURRENT=1
+
+# メール送信(Resend)。ローカルでは MAIL_DRY_RUN=1 にすると送らずにログに出す
+MAIL_DRY_RUN=1
+# RESEND_API_KEY=re_xxx

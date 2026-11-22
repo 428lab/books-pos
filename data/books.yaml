@@ -1,0 +1,114 @@
+# 既刊のマスタ。scripts/seed.ts がこれを読んで scripts/seed.sql を作り、D1 に流す。
+#   node scripts/seed.ts --write          # scripts/seed.sql を書き直す
+#   node scripts/seed.ts --apply --local  # ローカル D1 に流す(--remote で本番)
+# 出どころ: tbf18〜21 は ~/Project/techbookfest-21-oshinagaki/books.yaml(タイトル・紹介文・確定価格)、
+#           tbf14〜19 の PDF と表紙は ~/Project/techbookfest-qr。
+# prices に無い種類のバリアントは作らない。null は価格未定(POS で選べない)。0 は無償配布。
+
+events:
+  - id: tbf21
+    name: 技術書典21(2026-11-23 池袋)
+    starts_on: 2026-11-23
+    ends_on: 2026-11-23
+  - id: other
+    name: その他の販売
+
+books:
+  - id: tbf21
+    title: 未来を掴め！AIと分散型と楽しい仲間たち
+    event_label: 技術書典21
+    event_no: 21
+    published_on: 2026-11-23
+    cover: covers/tbf21.png
+    pdf: pdf/tbf21.pdf
+    description: Bluesky チームに聞く atproto の設計判断、紙とペンで届ける Nostr、AI エージェント時代のプロトコル構想まで。2004 年の mixi から 2026 年までをたどる「分散型SNS年表」も出典付きで収録。
+    prices: { paper: 1500, ebook: 1000, set: null }
+    sort: 21
+
+  - id: tbf20
+    title: More 分散型SNS！
+    subtitle: Architectureのもっと深いトコロ
+    event_label: 技術書典20
+    event_no: 20
+    published_on: 2026-04-11
+    cover: covers/tbf20.png
+    pdf: pdf/tbf20.pdf
+    description: Nostr リレー strfry のインデクス戦略、Bluesky クライアントを作って考えた「意味を剥がす」、LLM にデスクトップアプリを作らせる話。技術寄りの 3 本。
+    prices: { paper: 1000, ebook: 500, set: null }
+    sort: 20
+
+  - id: tbf19
+    title: もっと! 分散型SNS
+    subtitle: "Mission: Next generation"
+    event_label: 技術書典19
+    event_no: 19
+    published_on: 2025-11-16
+    cover: covers/tbf19.png
+    pdf: pdf/tbf19.pdf
+    description: 応用編。NixOS と strfry で建てる Nostr リレー、Nostr イベントの DB 設計、AT Protocol を拡張した自作アプリ、分散型投稿ツール UniPoster、Concrnt 入門。
+    prices: { paper: 1000, ebook: 500, set: null }
+    sort: 19
+
+  - id: tbf18
+    title: Enjoy! 分散型SNS
+    subtitle: メタクソ化の特効薬は分散型だけ！
+    event_label: 技術書典18
+    event_no: 18
+    published_on: 2025-05-31
+    cover: covers/tbf18.png
+    pdf: pdf/tbf18.pdf
+    description: Nostr・Bluesky・Concrnt のガイドブック。メタクソ化と分散型プラットフォーム、NIP-01 を読む、OpenSats 申請記、Nostrasia 2025 開催記など 16 本。
+    prices: { paper: 1000, ebook: 500, set: null }
+    sort: 18
+
+  # tbf14〜17 の価格は未確定(Shino3 さんの回答待ち)。決まったら prices を埋める
+  - id: tbf17
+    title: Hello Nostr, Yo Bluesky 3
+    subtitle: 未来を描け！分散SNS
+    event_label: 技術書典17
+    event_no: 17
+    cover: covers/tbf17.jpg
+    pdf: pdf/tbf17.pdf
+    prices: { paper: null, ebook: null, set: null }
+    sort: 17
+
+  - id: tbf16
+    title: Hello Nostr, Yo Bluesky 2
+    event_label: 技術書典16
+    event_no: 16
+    cover: covers/tbf16.jpg
+    pdf: pdf/tbf16.pdf
+    prices: { paper: null, ebook: null, set: null }
+    sort: 16
+
+  - id: tbf15
+    title: Hello, Nostr! Yo Bluesky!
+    subtitle: 分散SNSの最前線
+    event_label: 技術書典15
+    event_no: 15
+    cover: covers/tbf15.jpg
+    pdf: pdf/tbf15.pdf
+    prices: { paper: null, ebook: null, set: null }
+    sort: 15
+
+  - id: tbf14
+    title: Hello, Nostr!
+    subtitle: 先住民が教えるNostrの歩き方
+    event_label: 技術書典14
+    event_no: 14
+    cover: covers/tbf14.jpg
+    pdf: pdf/tbf14.pdf
+    prices: { paper: null, ebook: null, set: null }
+    sort: 14
+
+  # 無償配布物は価格 0 で数だけ記録する(載せ方は Shino3 さんの回答待ち)
+  - id: tbf21-sheet
+    slug: bunsan-sns-sheet
+    title: 分散型SNSってなんですか？
+    subtitle: A3 両面シート(無償配布)
+    event_label: 技術書典21
+    event_no: 21
+    published_on: 2026-11-23
+    pdf: pdf/tbf21-sheet.pdf
+    prices: { paper: 0, ebook: 0 }
+    sort: 1
