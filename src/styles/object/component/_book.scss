@@ -1,0 +1,569 @@
+@use "../../foundation/global" as *;
+
+.c-book-block {
+  max-width: 920px;
+  margin: 40px auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 40px;
+  @include bp(tab) {
+    display: block;
+  }
+  &__cover {
+    max-width: 320px;
+    width: 35%;
+    flex-grow: 0;
+    flex-shrink: 0;
+    @include bp(tab) {
+      width: 100%;
+      margin: 0 auto;
+    }
+    > img {
+      width: 100%;
+      border: 1px solid #000;
+    }
+  }
+  &__info {
+    flex-grow: 1;
+    flex-shrink: 1;
+    width: 50%;
+    @include bp(tab) {
+      width: 100%;
+      margin-top: 20px;
+    }
+  }
+  &__detail {
+    width: 100%;
+    @include bp(tab) {
+      margin-top: 40px;
+    }
+  }
+  &__share {
+    padding: 0;
+    margin: 0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 14px;
+    img {
+      width: 32px;
+      height: 32px;
+      transition: all 0.4s;
+      @include hover {
+        &:hover {
+          transform: scale(1.2);
+        }
+      }
+    }
+  }
+  &__title {
+    @include font-noto-sans;
+    font-weight: 800;
+    font-size: 2rem;
+    padding: 0;
+    margin-top: 10px;
+    line-height: 1.4;
+    a {
+      &:link {
+        text-decoration: none;
+        color: $text-primary;
+      }
+      &:visited {
+        text-decoration: none;
+        color: $text-primary;
+      }
+      &:hover {
+        text-decoration: underline;
+        color: $text-primary;
+      }
+      &:active {
+        text-decoration: none;
+        color: $text-primary;
+      }
+    }
+  }
+}
+.c-book-head {
+  padding: 0;
+  margin: 0 0 20px 0;
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  &__sub {
+    @include font-noto-sans;
+    font-weight: 400;
+    background-color: $c-primary;
+    color: #fff;
+    padding: 2px 1em;
+    line-height: 1;
+    font-size: $font-size-sm;
+  }
+  &__main {
+    @include font-montserrat;
+    font-weight: 400;
+    font-size: $font-size-xxxl;
+    line-height: 1;
+    color: #000;
+  }
+}
+
+.c-book-caption {
+  font-weight: bold;
+}
+.c-book-event {
+  padding: 0;
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  dt {
+    background-color: $c-secondary;
+    color: #fff;
+    font-size: 1.25rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.2rem;
+    margin: 0;
+  }
+  dd {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: $c-secondary;
+    padding: 0;
+    margin: 0;
+  }
+}
+.c-book-price {
+  padding: 0;
+  margin: 10px 0 0 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  dt {
+    font-size: 1rem;
+    font-weight: bold;
+    width: 5.5em;
+    padding: 0;
+    margin: 0;
+  }
+  dd {
+    font-size: 2rem;
+    font-weight: bold;
+    padding: 0;
+    margin: 0;
+  }
+  &--digital {
+    dd {
+      font-size: 1.5rem;
+    }
+  }
+}
+.c-book-online {
+  padding: 0;
+  margin-top: 40px;
+  &__head {
+    font-size: 1rem;
+    font-weight: bold;
+    padding: 0;
+    margin: 0;
+  }
+  &__lineup {
+    margin: 10px 0 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    li {
+      padding: 0;
+      margin: 0;
+    }
+  }
+  &__btn {
+    background-color: $c-primary;
+    color: #fff;
+    font-weight: 600;
+    padding: 0.5em 1.5em;
+    display: inline-block;
+    border-radius: 1.2em;
+    transition: all 0.4s;
+    @include hover {
+      &:hover {
+        transform: scale(1.1);
+      }
+    }
+    &--disabled {
+      pointer-events: none;
+      background-color: #ccc;
+    }
+  }
+}
+.c-book-sales {
+  padding: 0 0 0 1.2em;
+  margin: 8px 0 0;
+  font-size: 14px;
+  position: relative;
+  &::before {
+    content: "※";
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+}
+.c-book-index {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 40px 0 0 0;
+  border-radius: 20px;
+  padding: 40px;
+  background-color: rgba(255, 255, 255, 0.8);
+  @include bp(sm){
+    padding: 40px 10px;
+  }
+
+  &__items {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 10px;
+    margin: 0;
+    box-sizing: border-box;
+    @include bp(tab) {
+      display: block;
+    }
+  }
+  &__unit {
+    padding: 20px 10px;
+    margin: 0;
+    width: 50%;
+    flex-grow: 1;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    @include bp(tab) {
+      width: 100%;
+    }
+    h3 {
+      padding: 0;
+      margin: 0;
+      @include font-noto-sans;
+    }
+    ul {
+      padding: 0 0 0 1rem;
+      margin: 0;
+    }
+    li {
+      padding: 0.5rem 0 0 0;
+      margin: 0;
+      line-height: 1.5;
+    }
+  }
+}
+.c-book-member {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 40px 0 0 0;
+  border-radius: 20px;
+  padding: 40px;
+  background-color: rgba(255, 255, 255, 0.8);
+  @include bp(sm){
+    padding: 40px 10px;
+  }
+
+  &__head {
+    font-size: 2rem;
+    color: $c-secondary;
+    padding: 0;
+    margin: 0;
+  }
+}
+.c-book-link {
+  margin: 40px 0 0 0;
+  border-radius: 20px;
+  padding: 40px;
+  background-color: rgba(255, 255, 255, 0.8);
+  width: 100%;
+  box-sizing: border-box;
+  @include bp(sm){
+    padding: 40px 10px;
+  }
+
+  &__head {
+    font-size: 2rem;
+    color: $c-secondary;
+    padding: 0;
+    margin: 0;
+    @include bp(sp){
+      font-size: 1.6rem;
+    }
+  }
+  &__items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+    backface-visibility: hidden;
+    image-rendering: -webkit-optimize-contrast;
+    a {
+      transition: all 0.2s;
+      color: $text-primary;
+      @include hover {
+        &:hover {
+          transform: scale(1.05);
+        }
+      }
+    }
+    dl {
+      display: flex;
+      align-items: center;
+      padding: 0.6rem;
+      margin: 0;
+      gap: 10px;
+      border: 2px solid rgba(0, 100, 176, 0.25);
+      border-radius: 4px;
+      dt {
+        flex-grow: 0;
+        flex-shrink: 0;
+        padding: 0;
+        margin: 0;
+        font-size: 14px;
+        color: $text-primary;
+      }
+      dd {
+        flex-grow: 0;
+        flex-shrink: 1;
+        width: 100%;
+        padding: 0;
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: $text-primary;
+        span{
+          display: block;
+          word-break: break-all;
+        }
+      }
+    }
+  }
+}
+
+.c-book-errata {
+  margin: 40px 0 0 0;
+  border-radius: 20px;
+  padding: 40px;
+  background-color: rgba(255, 255, 255, 0.8);
+  width: 100%;
+  box-sizing: border-box;
+  @include bp(sm){
+    padding: 40px 10px;
+  }
+
+  &__unit {
+    padding: 10px 0;
+    margin: 20px 0 0 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    dt {
+      font-weight: bold;
+    }
+    dd {
+      display: flex;
+      align-items: flex-start;
+      padding: 0;
+      margin: 0;
+      line-height: 1.5;
+      span {
+        flex-grow: 1;
+        padding: 3px;
+        &:first-child {
+          flex-grow: 0;
+          flex-shrink: 0;
+          background-color: #777;
+          color: #fff;
+        }
+      }
+      &.c-book-errata__error {
+        span {
+          &:first-child {
+            background-color: $c-primary;
+          }
+        }
+      }
+      &.c-book-errata__correct {
+        span {
+          &:first-child {
+            background-color: $c-secondary;
+          }
+        }
+      }
+    }
+  }
+}
+
+.c-book-share{
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-end;
+
+  dt{
+    font-size: 12px;
+    background-color: #000;
+    color: #fff;
+    padding: 3px 8px;
+    border-radius: 12px;
+  }
+  dd{
+    width: 28px;
+  }
+  .svg-fill-1{
+    fill: #000;
+  }
+  .svg-fill-2{
+    fill: #fff;
+  }
+  a{
+    transition: all 0.4s;
+    display: block;
+    @include hover{
+      transform: scale(1.3);
+    }
+  }
+
+}
+
+
+
+/* ---------------------------- */
+/* --- Base --- */
+/* ---------------------------- */
+.swiperModalButton {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  margin: 0;
+  padding: 0;
+  margin-top: 10px;
+}
+.modalOpen {
+  cursor: pointer;
+  border: none;
+  background-color: $c-primary;
+  color: #fff;
+  font-weight: 600;
+  padding: 0.3em 1.5em;
+  display: inline-block;
+  border-radius: 1.2em;
+  transition: all 0.4s;
+  font-size: 16px;
+  @include hover {
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+}
+
+/* モーダル */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  padding: 15px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 100;
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+/* モーダルがactiveの時 */
+.modal.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* モーダル背景のオーバーレイ部分 */
+.modal__overlay {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* モーダルのコンテンツ */
+.modal__content {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  box-sizing: border-box;
+}
+.modal_inner {
+  filter: drop-shadow(0px 0px 4px #ddd);
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+  border-radius: 2px;
+  padding: 20px 15px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* 閉じるボタン */
+.modal__close-btn {
+  position: absolute;
+  right: 0;
+  top: -40px;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  z-index: 20;
+}
+.modal__close-btn:hover {
+  opacity: 0.8;
+}
+
+/* 閉じるボタンのX */
+.lineClose {
+  display: inline-block;
+  vertical-align: middle;
+  color: #313131;
+  line-height: 1;
+  width: 2rem;
+  height: 0.1rem;
+  background: currentColor;
+  border-radius: 0.1rem;
+  position: relative;
+  transform: rotate(45deg);
+}
+.lineClose::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: inherit;
+  border-radius: inherit;
+  transform: rotate(90deg);
+}
+p.swiperBody {
+  margin: 0;
+  text-align: center;
+  max-height: 90vh;
+  overflow: auto;
+}
+p.swiperBody img {
+  max-width: 100%;
+  height: auto;
+  max-height: 80vh;
+}

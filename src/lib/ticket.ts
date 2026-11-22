@@ -91,3 +91,19 @@ export async function listDownloadableBooks(db: D1Database, ticketId: string, pu
     .all<DownloadableBook>();
   return results;
 }
+
+/** 購入に含まれる電子版(電子かセット)の本の id。券の URL の b= に載せる */
+export async function ebookBookIds(db: D1Database, purchaseId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT b.id, b.sort
+         FROM purchase_items pi
+         JOIN variants v ON v.id = pi.variant_id
+         JOIN books b ON b.id = v.book_id
+        WHERE pi.purchase_id = ?1 AND v.kind IN ('ebook', 'set')
+        ORDER BY b.sort DESC, b.id`,
+    )
+    .bind(purchaseId)
+    .all<{ id: string; sort: number }>();
+  return results.map((r) => r.id);
+}

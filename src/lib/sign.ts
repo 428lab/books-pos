@@ -114,13 +114,21 @@ export async function checkSignature(ring: KeyRing, q: TicketQuery, now: number)
   return { ok: true, token: q.token, exp, keyId: q.k };
 }
 
-export function buildTicketPath(token: string, exp: number, keyId: string, sig: string): string {
+const BOOK_ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
+
+/**
+ * 券のパス。books を渡すと末尾に b=<買った本の id をカンマ区切り> を足す。
+ * b は URL を見れば何の券か分かるための手がかりで、署名には含めない。
+ * サーバーは権限の判断に使わず、落とせる本は必ず DB(purchase_items)から引く。
+ */
+export function buildTicketPath(token: string, exp: number, keyId: string, sig: string, books: readonly string[] = []): string {
   const p = new URLSearchParams({ exp: String(exp), k: keyId, sig });
-  return `/d/${token}?${p.toString()}`;
+  const b = books.filter((id) => BOOK_ID_RE.test(id));
+  return `/d/${token}?${p.toString()}${b.length ? `&b=${b.join(",")}` : ""}`;
 }
 
-export function buildTicketUrl(base: string, token: string, exp: number, keyId: string, sig: string): string {
-  return new URL(buildTicketPath(token, exp, keyId, sig), base).toString();
+export function buildTicketUrl(base: string, token: string, exp: number, keyId: string, sig: string, books: readonly string[] = []): string {
+  return new URL(buildTicketPath(token, exp, keyId, sig, books), base).toString();
 }
 
 /** いまの世代の鍵で署名して URL を組む */
@@ -130,9 +138,10 @@ export async function issueTicketUrl(
   base: string,
   token: string,
   exp: number,
+  books: readonly string[] = [],
 ): Promise<{ url: string; path: string; sig: string }> {
   const key = ring.get(currentKeyId);
   if (!key) throw new Error(`SIGNING_KEY_CURRENT=${currentKeyId} の鍵が SIGNING_KEYS にありません`);
   const sig = await sign(key, token, exp);
-  return { url: buildTicketUrl(base, token, exp, currentKeyId, sig), path: buildTicketPath(token, exp, currentKeyId, sig), sig };
+  return { url: buildTicketUrl(base, token, exp, currentKeyId, sig, books), path: buildTicketPath(token, exp, currentKeyId, sig, books), sig };
 }

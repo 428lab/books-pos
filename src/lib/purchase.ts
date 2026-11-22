@@ -3,6 +3,7 @@ import { type Bindings, maxDownloadsPerBook, ticketTtlSeconds } from "../env";
 import { newId } from "./id";
 import { currentKeyId, getKeyRing } from "./keys";
 import { issueTicketUrl } from "./sign";
+import { ebookBookIds } from "./ticket";
 
 export type PaymentMethod = "cash" | "paypay" | "tbf_postpay" | "other";
 export const PAYMENT_METHODS: readonly PaymentMethod[] = ["cash", "paypay", "tbf_postpay", "other"];
@@ -75,13 +76,13 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
 
   const purchaseId = newId();
   let total = 0;
-  let hasEbook = false;
+  const ebookBooks: string[] = []; // 電子版を含む本(券の URL の b= に載せる)
   const itemStmts = [];
   for (const id of ids) {
     const v = byId.get(id)!;
     const qty = qtyByVariant.get(id)!;
     total += v.price_jpy! * qty;
-    if (v.kind !== "paper") hasEbook = true;
+    if (v.kind !== "paper" && !ebookBooks.includes(v.book_id)) ebookBooks.push(v.book_id);
     itemStmts.push(
       env.DB.prepare("INSERT INTO purchase_items (purchase_id, variant_id, quantity, unit_price_jpy) VALUES (?1, ?2, ?3, ?4)").bind(
         purchaseId,
@@ -101,12 +102,12 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
   ];
 
   let ticket: IssuedTicket | null = null;
-  if (hasEbook) {
+  if (ebookBooks.length > 0) {
     const token = newId();
     const exp = now + ticketTtlSeconds(env);
     const keyId = currentKeyId(env);
     const ring = await getKeyRing(env);
-    const issued = await issueTicketUrl(ring, keyId, baseUrl, token, exp);
+    const issued = await issueTicketUrl(ring, keyId, baseUrl, token, exp, ebookBooks);
     stmts.push(
       env.DB.prepare(
         `INSERT INTO tokens (id, purchase_id, exp, key_id, max_downloads_per_book, created_at)
@@ -149,7 +150,7 @@ export async function activeTicketFor(env: Bindings, purchaseId: string, baseUrl
   if (!t) return null;
   const ring = await getKeyRing(env);
   const keyId = String(t.key_id);
-  const issued = await issueTicketUrl(ring, keyId, baseUrl, t.id, t.exp);
+  const issued = await issueTicketUrl(ring, keyId, baseUrl, t.id, t.exp, await ebookBookIds(env.DB, purchaseId));
   return { token: t.id, exp: t.exp, key_id: keyId, url: issued.url, path: issued.path };
 }
 

@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type AppEnv, nowSec } from "../env";
 import { publicBaseUrl } from "../lib/base-url";
+import { formatCode } from "../lib/code";
 import { sha256Short } from "../lib/keys";
 import { MAIL_PER_DAY, countRecentMails, normalizeEmail, sendTicketMail } from "../lib/mail";
 import { buildTicketPath } from "../lib/sign";
@@ -28,7 +29,7 @@ app.get("/:token", async (c) => {
   const mail = c.req.query("mail");
   const mailStatus: MailStatus | undefined = mail === "sent" || mail === "invalid" || mail === "limit" || mail === "error" ? mail : undefined;
   c.header("Cache-Control", "private, no-store");
-  return c.html(buyerPage({ ticket: r.ticket, books, ticketPath, mailStatus }));
+  return c.html(buyerPage({ ticket: r.ticket, books, ticketPath, mailStatus, code: formatCode(r.ticket.id) }));
 });
 
 /** 「この URL を自分に送る」。紐づけはせず送るだけ。券ごとに 1 日 3 通まで */
@@ -50,7 +51,8 @@ app.post("/:token/mail", async (c) => {
   if ((await countRecentMails(c.env.DB, r.ticket.id, now - 86400)) >= MAIL_PER_DAY) return back("limit");
 
   const books = await listDownloadableBooks(c.env.DB, r.ticket.id, r.ticket.purchase_id);
-  const url = new URL(ticketPath, publicBaseUrl(c.env, c.req.url)).toString();
+  const fullPath = buildTicketPath(r.ticket.id, r.ticket.exp, r.keyId, q.sig!, books.map((b) => b.id));
+  const url = new URL(fullPath, publicBaseUrl(c.env, c.req.url)).toString();
   const result = await sendTicketMail(c.env, { to: email, url, expLabel: dateJa(r.ticket.exp), titles: books.map((b) => b.title) });
   if (!result.ok) {
     console.error(`mail failed: ${result.status} ${result.detail}`);

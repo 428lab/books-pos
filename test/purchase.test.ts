@@ -15,7 +15,7 @@ type Created = {
   purchase_id: string;
   total_jpy: number;
   duplicate: boolean;
-  ticket: { token: string; exp: number; url: string; qr_svg: string } | null;
+  ticket: { token: string; code: string; exp: number; url: string; qr_svg: string } | null;
 };
 
 describe("POST /admin/api/purchases", () => {
@@ -33,7 +33,9 @@ describe("POST /admin/api/purchases", () => {
     const data = (await res.json()) as Created;
     expect(data.total_jpy).toBe(1000 + 2000);
     expect(data.ticket).not.toBeNull();
-    expect(data.ticket!.url).toMatch(/^http:\/\/localhost\/d\/[a-z2-9]{10}\?exp=\d+&k=1&sig=[A-Za-z0-9_-]{22}$/);
+    // 末尾の b= は買った電子版の本(紙で買った tbf20 は載らない)
+    expect(data.ticket!.url).toMatch(/^http:\/\/localhost\/d\/[a-z2-9]{10}\?exp=\d+&k=1&sig=[A-Za-z0-9_-]{22}&b=tbf21$/);
+    expect(data.ticket!.code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
     expect(data.ticket!.qr_svg).toContain("<svg");
 
     const page = await app.request(new URL(data.ticket!.url).pathname + new URL(data.ticket!.url).search, { method: "GET" }, env);

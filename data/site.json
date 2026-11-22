@@ -1,0 +1,14 @@
+{
+  "_comment": "公開面のトップで使う、本のマスタ以外のデータ。旧サイトの content/index.json と news.json に相当する。mv はメインビジュアル(pc 1600x680 / sp 800x1019 の画像を /site/mv/ に置く)。news は新しい順",
+  "mv": [
+    { "pc": "/site/mv/tbf21-pc.png", "sp": "/site/mv/tbf21-sp.png", "href": "/book/tbf21" }
+  ],
+  "news": [
+    { "date": "2026.11.23", "body": "技術書典21で新刊『未来を掴め！AIと分散型と楽しい仲間たち』を頒布します！", "href": "/book/tbf21" },
+    { "date": "2026.04.11", "body": "技術書典20で新刊『More 分散型SNS！』を頒布しました。", "href": "/book/tbf20" },
+    { "date": "2025.11.16", "body": "技術書典19で新刊『もっと! 分散型SNS』を頒布しました。", "href": "/book/tbf19" },
+    { "date": "2025.05.08", "body": "技術書典18で新作『Enjoy 分散型SNS メタクソ化の特効薬は分散型だけ！』を頒布します！", "href": "/book/tbf18" },
+    { "date": "2024.10.30", "body": "技術書典17で新作『Hello Nostr, Yo Bluesky 3 未来を担う分散型SNS』を頒布します！", "href": "/book/tbf17" },
+    { "date": "2024.04.29", "body": "技術書典16で新作『Hello Nostr, Yo Bluesky 2 最先端分散型SNSの愉快な仲間たち』を頒布します！", "href": "/book/tbf16" }
+  ]
+}

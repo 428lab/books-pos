@@ -1,0 +1,15 @@
+@use "../../foundation/global" as *;
+
+// トップに足したダウンロードコードの段(余白は p-index-news と同じ)
+.p-index-code {
+  margin-top: 60px;
+  padding: 0 40px;
+  scroll-margin-top: 20px;
+  @include bp(md) {
+    margin-top: 40px;
+    padding: 0 20px;
+  }
+  @include bp(sm) {
+    padding: 0 10px;
+  }
+}

@@ -1,0 +1,124 @@
+@use "../../foundation/global" as *;
+
+// ダウンロードコードの入力欄(旧サイトに無い部品)。見出しと段組みは c-news、箱は c-new-item の枠線にそろえる
+.c-code {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 30px;
+  max-width: 920px;
+  margin: 0 auto;
+  @include bp(md) {
+    display: block;
+  }
+}
+.c-code-head {
+  padding: 0;
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  &__sub {
+    @include font-noto-sans;
+    font-weight: 400;
+    background-color: $c-primary;
+    color: #fff;
+    padding: 2px 1em;
+    line-height: 1;
+    font-size: $font-size-sm;
+  }
+  &__main {
+    @include font-montserrat;
+    font-weight: 400;
+    font-size: $font-size-xl;
+    line-height: 1;
+    color: #000;
+  }
+}
+.c-code-form {
+  background-color: #fff;
+  border: 5px solid $c-secondary;
+  border-radius: 20px;
+  padding: 20px;
+  box-sizing: border-box;
+  min-width: 0;
+  @include bp(md) {
+    margin-top: 16px;
+  }
+  @include bp(sm) {
+    padding: 16px 12px;
+  }
+  &__label {
+    display: block;
+    @include font-noto-sans;
+    font-weight: 700;
+    font-size: 18px;
+    color: $c-secondary;
+  }
+  &__hint {
+    margin-top: 4px;
+    font-size: 14px;
+    letter-spacing: 0;
+    line-height: 1.6;
+  }
+  &__error {
+    margin-top: 10px;
+    padding: 6px 10px;
+    border-left: 4px solid $c-primary;
+    background-color: rgba(216, 0, 17, 0.06);
+    color: $c-primary;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0;
+    line-height: 1.6;
+  }
+  &__field {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    input {
+      flex: 1;
+      min-width: 0;
+      box-sizing: border-box;
+      min-height: 48px;
+      padding: 0 14px;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+      background-color: #fff;
+      color: $text-primary;
+      @include font-montserrat;
+      font-weight: 600;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      &::placeholder {
+        color: #aaa;
+        font-weight: 400;
+      }
+      &:focus {
+        outline: none;
+        border-color: $c-secondary;
+        box-shadow: 0 0 0 3px rgba(0, 101, 176, 0.25);
+      }
+      &[aria-invalid="true"] {
+        border-color: $c-primary;
+      }
+    }
+  }
+  &__btn {
+    flex: none;
+    cursor: pointer;
+    border: none;
+    background-color: $c-primary;
+    color: #fff;
+    @include font-noto-sans;
+    font-weight: 600;
+    font-size: 18px;
+    min-height: 48px;
+    padding: 0 1.6em;
+    border-radius: 24px;
+    transition: all 0.4s;
+    @include hover {
+      transform: scale(1.05);
+    }
+  }
+}

@@ -1,0 +1,18 @@
+@use "../foundation/global" as *;
+
+// 旧サイトに無い追加分: ナビの「コード」(アイコンがインライン SVG)と、項目が 4 つになったときのスマホ幅の詰め
+.l-header-anchor i svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.l-header-nav ul:has(> li:nth-child(4)) {
+  @include bp(sp) {
+    gap: 12px;
+    padding: 10px 12px 10px 20px;
+    .l-header-anchor {
+      font-size: 14px;
+      gap: 2px;
+    }
+  }
+}

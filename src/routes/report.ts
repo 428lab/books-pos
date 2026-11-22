@@ -1,10 +1,25 @@
 /** 集計 /admin/report と CSV。sales-aggregator への転記用(自動連携はしない) */
 import { Hono } from "hono";
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import type { AppEnv } from "../env";
 import { dateTimeJa, layout, yen } from "../views/layout";
 
 const app = new Hono<AppEnv>();
+
+/** 集計ページの見た目。PC では 2 つの表を横に並べる */
+const REPORT_CSS = `
+.rep.wrap{max-width:1040px;padding-bottom:40px}
+@media (min-width:900px){.rep.wrap{grid-template-columns:1fr 1.3fr;align-items:start;padding:24px 32px 48px}.rep>p,.rep>h1,.rep>nav{grid-column:1/-1}}
+.rep h1{font-size:24px}
+.evs{display:flex;flex-wrap:wrap;gap:8px}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.table th,.table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.table th{white-space:nowrap;font-size:12px;color:var(--muted)}
+.table tbody tr:hover{background:var(--soft)}
+.table .num{text-align:right;white-space:nowrap}
+`;
 
 const PAY_LABEL: Record<string, string> = { cash: "現金", paypay: "PayPay", tbf_postpay: "技術書典後払い", other: "その他" };
 const KIND_LABEL: Record<string, string> = { paper: "紙", ebook: "電子", set: "紙+電子" };
@@ -52,15 +67,15 @@ app.get("/report", async (c) => {
   const totalAmount = byPay.results.reduce((a, r) => a + (r.amount ?? 0), 0);
 
   const body = html`
-<div class="wrap stack">
-  <p><a href="/admin">← POS に戻る</a></p>
+<div class="wrap rep stack">
+  <p class="small"><a href="/admin">← POS に戻る</a></p>
   <h1>集計</h1>
-  <nav class="row" style="flex-wrap:wrap;gap:8px">
-    ${events.map((e) => html`<a class="btn ${e.id === event.id ? "btn-primary" : ""}" href="/admin/report?event=${e.id}">${e.name}</a>`)}
+  <nav class="evs" aria-label="イベント">
+    ${events.map((e) => html`<a class="btn ${e.id === event.id ? "btn-primary" : ""}" href="/admin/report?event=${e.id}" ${e.id === event.id ? html`aria-current="page"` : ""}>${e.name}</a>`)}
   </nav>
   <section class="card stack">
     <h2>${event.name}</h2>
-    <p style="font-size:24px;font-weight:700">${yen(totalAmount)} <span class="muted small" style="font-weight:400">/ ${totalPurchases} 件</span></p>
+    <p class="big">${yen(totalAmount)} <span class="muted small" style="font-weight:400">/ ${totalPurchases} 件</span></p>
     <table class="table">
       <thead><tr><th>決済手段</th><th class="num">件数</th><th class="num">金額</th></tr></thead>
       <tbody>
@@ -71,6 +86,7 @@ app.get("/report", async (c) => {
   </section>
   <section class="card stack">
     <h2>商品別</h2>
+    <div class="scroll">
     <table class="table">
       <thead><tr><th>本</th><th>種類</th><th class="num">数量</th><th class="num">金額</th></tr></thead>
       <tbody>
@@ -78,6 +94,7 @@ app.get("/report", async (c) => {
         ${byItem.results.map((r) => html`<tr><td>${r.title}</td><td>${KIND_LABEL[r.kind] ?? r.kind}</td><td class="num">${r.quantity}</td><td class="num">${yen(r.amount ?? 0)}</td></tr>`)}
       </tbody>
     </table>
+    </div>
   </section>
   <p><a class="btn" href="/admin/report.csv?event=${event.id}">CSV をダウンロード(1 行 = 購入 1 品目)</a></p>
 </div>`;
@@ -85,7 +102,7 @@ app.get("/report", async (c) => {
     layout({
       title: `集計 ${event.name} | 428lab books`,
       body,
-      head: html`<style>.table{width:100%;border-collapse:collapse;font-size:14px}.table th,.table td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.table th{white-space:nowrap}.table .num{text-align:right;white-space:nowrap}</style>`,
+      head: html`<style>${raw(REPORT_CSS)}</style>`,
     }),
   );
 });

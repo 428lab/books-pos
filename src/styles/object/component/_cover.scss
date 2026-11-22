@@ -1,0 +1,80 @@
+@use "../../foundation/global" as *;
+
+// 表紙の無い本(無償配布物など)の仮表紙。旧サイトの色で書名を組む
+.c-cover-placeholder {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1 / 1.414;
+  background-color: $c-secondary;
+  border: 6px solid $c-accent;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 12%;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  text-align: left;
+  &__title {
+    @include font-noto-sans;
+    font-weight: 800;
+    font-size: clamp(12px, 11cqi, 40px);
+    line-height: 1.35;
+    word-break: break-word;
+    font-feature-settings: "palt";
+  }
+  &__sub {
+    @include font-noto-sans;
+    font-weight: 500;
+    font-size: clamp(9px, 6cqi, 20px);
+    line-height: 1.5;
+  }
+  &__brand {
+    @include font-noto-sans;
+    position: absolute;
+    left: 12%;
+    bottom: 7%;
+    font-weight: 700;
+    font-size: clamp(8px, 5.5cqi, 16px);
+    color: $c-accent;
+    letter-spacing: 0.1em;
+  }
+}
+// 置き場ごとの大きさ(旧サイトの img と同じ幅にそろえる)
+.c-new-media > .c-cover-placeholder {
+  @include bp(tab) {
+    max-width: 375px;
+  }
+}
+.c-backno-media > .c-cover-placeholder {
+  width: 160px;
+  @include bp(sm) {
+    width: 70%;
+  }
+}
+.c-book-block__cover > .c-cover-placeholder {
+  border-color: #000;
+  border-width: 1px;
+  outline: 6px solid $c-accent;
+  outline-offset: -7px;
+}
+
+// 既刊一覧の「無償配布」の札(「オンライン頒布あり」と同じ形で、色だけ赤)
+.c-backno-online--free {
+  background-color: $c-primary;
+}
+
+// 詳細の紹介文: 改行ごとの段落のあいだ
+.c-book-caption + .c-book-caption {
+  margin-top: 1em;
+}
+
+// メインビジュアル(Swiper のクラス API)。fade は重ねて切り替えるので高さは 1 枚目に合わせる
+.c-mv {
+  line-height: 0;
+  .swiper-slide a {
+    display: block;
+  }
+}
