@@ -22,6 +22,8 @@ export default defineConfig(async () => {
             TICKET_TTL_DAYS: "365",
             MAX_DOWNLOADS_PER_BOOK: "5",
             MAIL_DRY_RUN: "1",
+            // /admin の入口の確認を外す(test/access.test.ts だけは外さずに検証する)
+            ADMIN_AUTH_DISABLED: "1",
             MAIL_FROM: "428lab books <test@example.com>",
           },
         },

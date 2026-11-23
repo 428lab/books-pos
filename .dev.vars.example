@@ -10,3 +10,7 @@ SIGNING_KEY_CURRENT=1
 # メール送信(Resend)。ローカルでは MAIL_DRY_RUN=1 にすると送らずにログに出す
 MAIL_DRY_RUN=1
 # RESEND_API_KEY=re_xxx
+
+# /admin の入口の確認(Cloudflare Access の JWT 検証)を外す。ローカル専用で、localhost と LAN の IP で開いたときだけ効く。
+# 本番には入れない(本番は wrangler.jsonc の ACCESS_TEAM_DOMAIN と ACCESS_AUD で開ける)
+ADMIN_AUTH_DISABLED=1

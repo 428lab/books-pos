@@ -135,3 +135,17 @@ describe("POST /d/:token/mail", () => {
     expect(await logCount(ok.token)).toBe(0);
   });
 });
+
+describe("メール送信が使えない設定のとき", () => {
+  it("購入者ページに送信フォームを出さない(Resend のキーも dry-run も無い)", async () => {
+    await seedCatalog();
+    const t = await seedTicket();
+    const withMail = await app.request(t.path, { method: "GET" }, env);
+    expect(await withMail.text()).toContain('name="email"');
+    const noMail = await app.request(t.path, { method: "GET" }, { ...env, MAIL_DRY_RUN: undefined, RESEND_API_KEY: undefined } as unknown as typeof env);
+    expect(noMail.status).toBe(200);
+    const body = await noMail.text();
+    expect(body).not.toContain('name="email"');
+    expect(body).toContain("PDF をダウンロード");
+  });
+});

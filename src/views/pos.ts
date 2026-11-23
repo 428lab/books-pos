@@ -125,7 +125,7 @@ export function posPage(): Html {
     title: "POS | 428lab books",
     body,
     head: html`<style>${raw(POS_CSS)}</style>
-<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="manifest" href="/admin/manifest.webmanifest" crossorigin="use-credentials">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="428lab POS">`,
   });

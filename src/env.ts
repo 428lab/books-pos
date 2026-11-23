@@ -18,9 +18,26 @@ export type Bindings = {
   MAIL_FROM?: string;
   /** "1" なら送らずログに出す(ローカル用) */
   MAIL_DRY_RUN?: string;
+  /** Cloudflare Access のチームのドメイン(例: 428lab.cloudflareaccess.com)。/admin の JWT 検証に使う */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Access アプリの AUD タグ。ACCESS_TEAM_DOMAIN とそろって初めて /admin が開く */
+  ACCESS_AUD?: string;
+  /** "1" なら /admin の確認を外す(ローカル用。localhost と LAN の IP で開いたときだけ効く) */
+  ADMIN_AUTH_DISABLED?: string;
 };
 
-export type AppEnv = { Bindings: Bindings };
+export type AppEnv = {
+  Bindings: Bindings;
+  Variables: {
+    /** /admin を通った人。Access の JWT のメールアドレス、ローカルでは "local" */
+    operator: string;
+  };
+};
+
+/** メール送信が使える設定か(送信フォームを出すかどうかに使う) */
+export function mailEnabled(env: Bindings): boolean {
+  return env.MAIL_DRY_RUN === "1" || (!!env.RESEND_API_KEY && !!env.MAIL_FROM);
+}
 
 export function ticketTtlSeconds(env: Bindings): number {
   const days = Number(env.TICKET_TTL_DAYS ?? 365);
