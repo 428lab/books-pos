@@ -41,7 +41,7 @@ npm test          # vitest(@cloudflare/vitest-plugin で workerd 上で走る)
 npm run typecheck
 ```
 
-`test/sign.test.ts` が署名の発行と検証、`test/download.test.ts` が購入者ページと配信(期限切れ・署名不一致・失効・回数超過・`b` の書き換え)、`test/purchase.test.ts` が POS の購入 API と取り消し、`test/mail.test.ts` がメール送信と 1 日 3 通の制限、`test/report.test.ts` が集計と CSV、`test/code.test.ts` がダウンロードコードの照合と失敗回数制限、`test/catalog.test.ts` が公開面。
+`test/sign.test.ts` が署名の発行と検証、`test/download.test.ts` が購入者ページと配信(期限切れ・署名不一致・失効・回数超過・`b` の書き換え)、`test/purchase.test.ts` が POS の購入 API と取り消し、`test/mail.test.ts` がメール送信と 1 日 3 通の制限、`test/report.test.ts` が集計と CSV、`test/code.test.ts` がダウンロードコードの照合と失敗回数制限、`test/catalog.test.ts` が公開面、`test/access.test.ts` が `/admin` の入口(Access の JWT 検証、未設定なら閉じる、偽のヘッダを信じない)。
 
 ## 本のマスタ
 
@@ -61,6 +61,7 @@ npm run typecheck
 | `src/lib/purchase.ts` | 購入の記録、券の発行、取り消し |
 | `src/routes/download.ts` | `/d/:token` と配信 |
 | `src/routes/admin.ts` | POS 画面と管理 API |
+| `src/lib/admin-guard.ts` / `src/lib/access.ts` | `/admin` の入口の確認(Cloudflare Access の JWT 検証。通らなければ開かない) |
 | `src/routes/catalog.ts` | 公開面(トップ、書籍詳細、`POST /code`)と表紙・サンプル・サイト画像の配信、旧 URL の転送 |
 | `src/routes/assets.ts` | `/assets/*`(ビルド済み CSS、クライアント JS、Swiper) |
 | `src/styles/` | 旧サイトから持ってきた SCSS。`npm run build:css` で `src/client/site.css` へ |
@@ -84,6 +85,34 @@ npm run typecheck
 - `RESEND_API_KEY`: Resend の API キー(secret)。ローカルは `MAIL_DRY_RUN=1` で送らずログに出す
 - `MAIL_FROM`(wrangler.jsonc の vars): 送信元。428lab.net の DNS が Cloudflare に来るまでは Resend の検証用ドメイン
 - `TICKET_TTL_DAYS` / `MAX_DOWNLOADS_PER_BOOK`(vars): 券の期限(日)と本ごとのダウンロード上限
+- `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`(vars): `/admin` を開くための Cloudflare Access の値。未設定なら `/admin` は 403
+- `ADMIN_AUTH_DISABLED=1`(`.dev.vars` のみ): ローカルで `/admin` の確認を外す。localhost と LAN の IP で開いたときだけ効く
+
+## 本番(Cloudflare)
+
+2026-11-23 に Shino3 さんの個人アカウントに作成。名前は Worker `books`、D1 `books-db`(APAC)、R2 `books-files`(APAC)。
+
+```bash
+npx wrangler whoami                                   # アカウントを確認してから
+npx wrangler d1 migrations apply books-db --remote     # スキーマ
+node scripts/seed.ts --apply --remote --yes            # 既刊マスタ(data/books.yaml)
+scripts/upload-pdfs.sh --remote all                    # 表紙・サンプル・サイト画像・PDF を R2 へ
+npx wrangler deploy                                    # デプロイ
+```
+
+署名鍵(`SIGNING_KEYS`、`SIGNING_KEY_CURRENT`)は secret に登録済みで、値は Cloudflare にしか無い。鍵を入れ替えるときは新しい世代を足した JSON を `wrangler secret put SIGNING_KEYS` で入れ、`SIGNING_KEY_CURRENT` を進める(古い世代を残せば発行済みの券は生きる)。
+
+### 管理画面を開く(Cloudflare Access)
+
+`/admin` は、Access の設定値が入るまで誰にも開かない(403)。開くには:
+
+1. Cloudflare のダッシュボード → Zero Trust。初めてならチーム名を決めて無料プランで始める(チームのドメインは `<チーム名>.cloudflareaccess.com`)
+2. Access → Applications → Add an application → Self-hosted。Application domain は Worker のホスト名(`books.<サブドメイン>.workers.dev`)、Path は `admin`
+3. Policy は Allow、Include に POS を使うメンバーのメールアドレス。ログイン方法は Google(または One-time PIN)
+4. 作ったアプリの Overview にある **Application Audience (AUD) Tag** を控える
+5. `wrangler.jsonc` の vars に `ACCESS_TEAM_DOMAIN`(チームのドメイン)と `ACCESS_AUD`(AUD タグ)を入れて `npx wrangler deploy`
+
+独自ドメイン(`books.428lab.net`)に切り替えたら、そのホスト名でも同じアプリ(Path `admin`)を追加する。AUD が変わる場合は `ACCESS_AUD` も更新する。
 
 ## POS のオフライン動作
 

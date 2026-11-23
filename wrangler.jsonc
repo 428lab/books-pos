@@ -1,10 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // 名前は仮(Shino3 さんの回答で確定)。ローカル開発では名前だけで動く。
+  // Worker・D1・R2 の名前は books / books-db / books-files(2026-11-23 に Shino3 さんが確定)
   "name": "books",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-19",
   "observability": { "enabled": true },
+  // 第 1 段階は workers.dev で公開。版ごとのプレビュー URL は出さない
+  "workers_dev": true,
+  "preview_urls": false,
   // クライアント JS(POS と Service Worker)は文字列として取り込み、ルートから配信する
   "rules": [{ "type": "Text", "globs": ["**/*.client.js", "**/*.vendor.js", "**/*.css"], "fallthrough": true }],
   "vars": {
@@ -13,12 +16,16 @@
     "MAX_DOWNLOADS_PER_BOOK": "5",
     // 428lab.net の DNS が Cloudflare に来るまでは Resend の検証用ドメイン。来たら books@428lab.net などに変える
     "MAIL_FROM": "428lab books <onboarding@resend.dev>"
+    // /admin を開くには Cloudflare Access の 2 つの値が要る(secret ではない)。入れるまで /admin は誰にも開かない
+    // "ACCESS_TEAM_DOMAIN": "<チーム名>.cloudflareaccess.com",
+    // "ACCESS_AUD": "<Access アプリの AUD タグ>"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "books-db",
-      // database_id はデプロイ時(wrangler d1 create のあと)に入れる
+      // 2026-11-23 に wrangler d1 create books-db --location apac で作成
+      "database_id": "cba8e222-e082-4ad7-8c10-d500b3fcf6c1",
       "migrations_dir": "./migrations"
     }
   ],

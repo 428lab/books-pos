@@ -1,6 +1,6 @@
 /** 購入者ページ /d/:token と配信 POST /d/:token/files/:bookId */
 import { Hono } from "hono";
-import { type AppEnv, nowSec } from "../env";
+import { type AppEnv, mailEnabled, nowSec } from "../env";
 import { publicBaseUrl } from "../lib/base-url";
 import { formatCode } from "../lib/code";
 import { sha256Short } from "../lib/keys";
@@ -29,7 +29,7 @@ app.get("/:token", async (c) => {
   const mail = c.req.query("mail");
   const mailStatus: MailStatus | undefined = mail === "sent" || mail === "invalid" || mail === "limit" || mail === "error" ? mail : undefined;
   c.header("Cache-Control", "private, no-store");
-  return c.html(buyerPage({ ticket: r.ticket, books, ticketPath, mailStatus, code: formatCode(r.ticket.id) }));
+  return c.html(buyerPage({ ticket: r.ticket, books, ticketPath, mailStatus, code: formatCode(r.ticket.id), mailEnabled: mailEnabled(c.env) }));
 });
 
 /** 「この URL を自分に送る」。紐づけはせず送るだけ。券ごとに 1 日 3 通まで */

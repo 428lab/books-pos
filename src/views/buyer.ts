@@ -18,7 +18,7 @@ const MAIL_NOTICE: Record<MailStatus, string> = {
 
 const DL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`;
 
-export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; ticketPath: string; mailStatus?: MailStatus; code: string }): Html {
+export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; ticketPath: string; mailStatus?: MailStatus; code: string; mailEnabled?: boolean }): Html {
   const { ticket, books } = p;
   const query = p.ticketPath.includes("?") ? p.ticketPath.slice(p.ticketPath.indexOf("?")) : "";
   const body = html`${siteHeader(false)}
@@ -61,7 +61,7 @@ export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; tic
 
     <p class="p-buyer-caution">この URL とコードは購入者ご本人のものです。他の人に送らないでください。あとで落とせるよう、ブックマークしておくと安心です。</p>
 
-    <section class="p-buyer-mail" id="mail">
+    ${p.mailEnabled === false ? "" : html`<section class="p-buyer-mail" id="mail">
       <form method="post" action="/d/${ticket.id}/mail${query}">
         <label class="p-buyer-mail__label" for="email">この URL を自分のメールに送る</label>
         ${p.mailStatus ? html`<p class="p-buyer-mail__notice${p.mailStatus === "sent" ? " is-ok" : ""}" role="status">${MAIL_NOTICE[p.mailStatus]}</p>` : ""}
@@ -71,7 +71,7 @@ export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; tic
         </div>
         <p class="p-buyer-mail__note">1 日 3 通まで。アドレスは保存せず、送った記録だけ残します。</p>
       </form>
-    </section>
+    </section>`}
   </div>
 </div>
 <script>

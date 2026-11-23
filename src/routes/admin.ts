@@ -1,6 +1,6 @@
 /**
  * 管理 API と POS 画面。/admin 配下は本番では Cloudflare Access(Google ログイン)の後ろに置く。
- * ここでは認証コードを書かない(仕様の決定事項)。
+ * ログインの仕組みは書かず Access に任せるが、Access を通ってきたことだけは入口で確かめる(src/lib/admin-guard.ts)。
  */
 import { Hono } from "hono";
 import { html, raw } from "hono/html";
@@ -8,6 +8,7 @@ import { renderSVG } from "uqr";
 import posClient from "../client/pos.client.js";
 import swClient from "../client/sw.client.js";
 import { type AppEnv, nowSec } from "../env";
+import { adminGuard } from "../lib/admin-guard";
 import { publicBaseUrl } from "../lib/base-url";
 import { formatCode } from "../lib/code";
 import { ID_RE } from "../lib/id";
@@ -18,17 +19,15 @@ import report from "./report";
 
 const app = new Hono<AppEnv>();
 
+// /admin 配下はすべて、入口の確認を通ったリクエストだけが先へ進む
+app.use("*", adminGuard);
+
 function baseUrl(c: { env: { PUBLIC_BASE_URL?: string }; req: { url: string } }): string {
   return publicBaseUrl(c.env, c.req.url);
 }
 
 function qrSvg(url: string): string {
   return renderSVG(url, { ecc: "M", border: 2, pixelSize: 8 });
-}
-
-function operator(c: { req: { header: (k: string) => string | undefined } }): string {
-  // Cloudflare Access が付けるヘッダ。ローカルでは付かないので local
-  return c.req.header("cf-access-authenticated-user-email") ?? "local";
 }
 
 app.get("/", (c) => c.html(posPage()));
@@ -116,7 +115,7 @@ app.post("/api/purchases", async (c) => {
   try {
     const result = await createPurchase(
       c.env,
-      { event_id: b.event_id, payment_method: b.payment_method as PaymentMethod, items, client_id: clientId, note, created_by: operator(c) },
+      { event_id: b.event_id, payment_method: b.payment_method as PaymentMethod, items, client_id: clientId, note, created_by: c.get("operator") },
       baseUrl(c),
       nowSec(),
     );
