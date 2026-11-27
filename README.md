@@ -70,6 +70,7 @@ npm run typecheck
 | `src/lib/site.ts` / `data/site.json` | トップのメインビジュアルとお知らせ(手書き) |
 | `scripts/make-mv-banner.sh` | 表紙からメインビジュアルの代用画像を作る |
 | `scripts/issue-ticket.ts` | コマンドで券(署名付き URL + QR)を発行する |
+| `scripts/print-tickets.ts` | 発行した券を A4 に 8 枚並べた印刷用 PDF を作る |
 | `src/lib/catalog.ts` | 公開面のデータ(本の一覧と `detail_json` の形) |
 | `src/lib/code.ts` | ダウンロードコードの正規化・照合・失敗回数制限 |
 | `src/routes/report.ts` | 集計と CSV |
@@ -126,7 +127,14 @@ node scripts/issue-ticket.ts --remote --all --max 0 --note "見本誌"          
 node scripts/issue-ticket.ts --remote --books tbf21 --dry-run                       # 書かずに SQL と URL を見る
 ```
 
-URL とダウンロードコード、QR(PNG / SVG)、メモが `tickets/<券 ID>.*` に出る(gitignore 済み)。取り消しは `/admin/purchases/<購入 ID>`。
+URL とダウンロードコード、QR(PNG / SVG)、メモ(`.txt` と `.json`)が `tickets/<券 ID>.*` に出る(gitignore 済み)。取り消しは `/admin/purchases/<購入 ID>`。
+
+印刷して配るときは、券を A4 に 8 枚(2 列 × 4 行、表紙・QR・URL・コード・期限、切り取り線つき)並べた PDF を作れる。PDF 化にはヘッドレスの Google Chrome を使う。
+
+```bash
+node scripts/print-tickets.ts --tickets 49hx7ja3bh --copies 8                       # 同じ券を 8 枚
+node scripts/print-tickets.ts --tickets a,b,c,d,e,f,g,h --out tickets/print.pdf    # 別々の券を 1 枚ずつ
+```
 `--remote` には本番の署名鍵が要る。`.secrets/signing-production.env` に `.dev.vars` と同じ形式(`SIGNING_KEYS` と `SIGNING_KEY_CURRENT`)で置く。このファイルはコミットしない。
 
 ## POS のオフライン動作

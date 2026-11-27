@@ -13,7 +13,7 @@
  *   --event ID              購入を紐づけるイベント(既定 other)
  *   --note TEXT             購入の note(既定「コマンドで発行」)。集計には「その他 ¥0」の購入として載る
  *   --base-url URL          券の URL の基点(既定: --local は http://localhost:8787、--remote は https://books.shino3.workers.dev)
- *   --out DIR               QR とメモの出力先(既定 tickets/。gitignore 済み)
+ *   --out DIR               QR とメモの出力先(既定 tickets/。gitignore 済み)。印刷用の PDF は scripts/print-tickets.ts で
  *   --dry-run               D1 に書かず、流す SQL と URL を表示するだけ(署名は本物)
  *
  * 鍵: --local は .dev.vars、--remote は .secrets/signing-production.env(SIGNING_KEYS と SIGNING_KEY_CURRENT。本番の secret と同じ値)。
@@ -224,6 +224,16 @@ async function main(): Promise<void> {
     ].join("\n"),
   );
 
+  // 印刷用(scripts/print-tickets.ts)が読む構造化データ
+  writeFileSync(
+    `${base}.json`,
+    JSON.stringify(
+      { token, code, purchase_id: purchaseId, url, exp: a.exp, max: a.max, mode: a.mode, issued_at: now, books: rows.map((r) => ({ id: r.id, title: r.title })) },
+      null,
+      2,
+    ),
+  );
+
   console.log(await QRCode.toString(url, { type: "terminal", small: true }));
   console.log(`発行しました(${a.mode === "remote" ? "本番" : "ローカル"})`);
   console.log(`  購入 ID: ${purchaseId}  取り消し: ${a.baseUrl}/admin/purchases/${purchaseId}`);
@@ -231,7 +241,7 @@ async function main(): Promise<void> {
   console.log(`  期限: ${expLabel}  回数: ${a.max === 0 ? "無制限" : `本ごと ${a.max} 回`}`);
   console.log(`  本: ${rows.map((r) => r.title).join(" / ")}`);
   console.log(`  URL: ${url}`);
-  console.log(`  QR: ${base}.png(${base}.svg、${base}.txt)`);
+  console.log(`  QR: ${base}.png(${base}.svg、${base}.txt、${base}.json)`);
 }
 
 main().catch((e) => fail(String(e)));
