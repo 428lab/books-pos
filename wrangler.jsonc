@@ -15,10 +15,11 @@
     "TICKET_TTL_DAYS": "365",
     "MAX_DOWNLOADS_PER_BOOK": "5",
     // 428lab.net の DNS が Cloudflare に来るまでは Resend の検証用ドメイン。来たら books@428lab.net などに変える
-    "MAIL_FROM": "428lab books <onboarding@resend.dev>"
-    // /admin を開くには Cloudflare Access の 2 つの値が要る(secret ではない)。入れるまで /admin は誰にも開かない
-    // "ACCESS_TEAM_DOMAIN": "<チーム名>.cloudflareaccess.com",
-    // "ACCESS_AUD": "<Access アプリの AUD タグ>"
+    "MAIL_FROM": "428lab books <onboarding@resend.dev>",
+    // /admin を開くための Cloudflare Access の値(secret ではない)。Zero Trust のアプリ「books POS」
+    // (宛先 books.428lab.net/admin と books.shino3.workers.dev/admin、許可は Shino3 さんのメール 1 件)。2026-11-27 に設定
+    "ACCESS_TEAM_DOMAIN": "shino3.cloudflareaccess.com",
+    "ACCESS_AUD": "6178442c74ec056f23c244afc0d65d72c88dc847fd3d2141a5cb31a52e9fac69"
   },
   "d1_databases": [
     {

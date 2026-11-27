@@ -146,8 +146,9 @@ describe("isLocalHost", () => {
 });
 
 describe("/admin の入口", () => {
-  // 本番と同じ条件: 確認は外さない
-  const prod = (over: Record<string, unknown> = {}) => ({ ...env, ADMIN_AUTH_DISABLED: undefined, ...over }) as typeof env;
+  // 本番と同じ条件: 確認は外さず、Access の値は各テストが明示的に渡す(wrangler.jsonc の本番の値を拾わない)
+  const prod = (over: Record<string, unknown> = {}) =>
+    ({ ...env, ADMIN_AUTH_DISABLED: undefined, ACCESS_TEAM_DOMAIN: undefined, ACCESS_AUD: undefined, ...over }) as unknown as typeof env;
   const purchaseBody = JSON.stringify({ event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-ebook", quantity: 1 }] });
   const postPurchase = (e: typeof env, headers: Record<string, string> = {}, url = "/admin/api/purchases") =>
     app.request(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: purchaseBody }, e);

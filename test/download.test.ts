@@ -153,3 +153,15 @@ describe("配信 POST /d/:token/files/:bookId", () => {
     expect(await downloadCount(t.token)).toBe(0);
   });
 });
+
+describe("回数無制限の券(max_downloads_per_book = 0。コマンド発行の見本誌など)", () => {
+  it("上限を超えても落とせて、購入者ページに残り回数を出さない", async () => {
+    const t = await seedTicket({ max: 0 });
+    for (let i = 0; i < 7; i++) expect((await download(t.path)).status).toBe(200);
+    expect(await downloadCount(t.token)).toBe(7);
+    const body = await (await get(t.path)).text();
+    expect(body).toContain("回数の制限はありません");
+    expect(body).not.toContain('class="remaining"');
+    expect(body).not.toMatch(/type="submit" disabled/);
+  });
+});

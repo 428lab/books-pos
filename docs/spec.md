@@ -76,6 +76,8 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 - **署名だけで完結させず、必ず DB を引く**。署名は偽造を防ぎ、DB は失効(`revoked_at`)と回数制限を可能にする。
 - 検証の順番: 形式 → `exp > now` → 署名(定数時間比較)→ `tokens` にあり失効していない → 購入が存在 → ページ表示。
 - ファイル取得は `POST /d/{token}/files/{bookId}`。同じ検証に加えて `downloads` の件数が `max_downloads_per_book` 未満なら、R2 から `Content-Disposition: attachment` でストリームする。PDF は 24〜89 MB あるので、バッファせずストリームで返す。
+- `tokens.max_downloads_per_book` が 0 の券は回数無制限(2026-11-28 追加)。POS は常に既定値(5)で発行し、無制限はコマンド発行(下記)だけが使う。購入者ページでは残り回数を出さない。
+- **コマンドでの発行**(2026-11-28 追加): 見本誌・寄贈・サポート対応など POS を通さない配布は `scripts/issue-ticket.ts` で券を作る。価格 0 の「その他」の購入(`created_by` は `cli:<ユーザー>`)として記録し、期限(日数か日付)・本ごとの回数(0 で無制限)・渡す本を指定できる。URL と QR(PNG / SVG)とメモを `tickets/`(コミットしない)に出す。署名は Worker と同じ式で、鍵はローカルが `.dev.vars`、本番が `.secrets/signing-production.env`(secret と同じ値。コミットしない)。取り消しは POS の購入の再表示から。
 - 券の URL が漏れた場合の止め方: 管理画面で `revoked_at` を入れる(即時)。回数上限(本ごと 5 回)。再発行して旧券を失効。第 2 段階でメール紐づけ。
 
 ## POS の流れ

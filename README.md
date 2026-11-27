@@ -69,6 +69,7 @@ npm run typecheck
 | `src/client/vendor/` | postinstall で node_modules からコピーする Swiper(gitignore) |
 | `src/lib/site.ts` / `data/site.json` | トップのメインビジュアルとお知らせ(手書き) |
 | `scripts/make-mv-banner.sh` | 表紙からメインビジュアルの代用画像を作る |
+| `scripts/issue-ticket.ts` | コマンドで券(署名付き URL + QR)を発行する |
 | `src/lib/catalog.ts` | 公開面のデータ(本の一覧と `detail_json` の形) |
 | `src/lib/code.ts` | ダウンロードコードの正規化・照合・失敗回数制限 |
 | `src/routes/report.ts` | 集計と CSV |
@@ -84,7 +85,7 @@ npm run typecheck
 - `SIGNING_KEYS`(JSON `{"1":"<base64>"}`)と `SIGNING_KEY_CURRENT`: 署名鍵。ローカルは `.dev.vars`、本番は `wrangler secret put`。リポジトリには入れない
 - `RESEND_API_KEY`: Resend の API キー(secret)。ローカルは `MAIL_DRY_RUN=1` で送らずログに出す
 - `MAIL_FROM`(wrangler.jsonc の vars): 送信元。428lab.net の DNS が Cloudflare に来るまでは Resend の検証用ドメイン
-- `TICKET_TTL_DAYS` / `MAX_DOWNLOADS_PER_BOOK`(vars): 券の期限(日)と本ごとのダウンロード上限
+- `TICKET_TTL_DAYS` / `MAX_DOWNLOADS_PER_BOOK`(vars): 券の期限(日)と本ごとのダウンロード上限(券ごとの値が 0 なら無制限。コマンド発行だけが使う)
 - `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`(vars): `/admin` を開くための Cloudflare Access の値。未設定なら `/admin` は 403
 - `ADMIN_AUTH_DISABLED=1`(`.dev.vars` のみ): ローカルで `/admin` の確認を外す。localhost と LAN の IP で開いたときだけ効く
 
@@ -113,6 +114,20 @@ npx wrangler deploy                                    # デプロイ
 5. `wrangler.jsonc` の vars に `ACCESS_TEAM_DOMAIN`(チームのドメイン)と `ACCESS_AUD`(AUD タグ)を入れて `npx wrangler deploy`
 
 独自ドメイン(`books.428lab.net`)に切り替えたら、そのホスト名でも同じアプリ(Path `admin`)を追加する。AUD が変わる場合は `ACCESS_AUD` も更新する。
+
+### コマンドで券を発行する
+
+POS を通さずに電子版を渡したいとき(見本誌、寄贈、サポート対応)は、コマンドで券を作れる。価格 0 の「その他」の購入として記録され、集計にはそのまま載る。
+
+```bash
+node scripts/issue-ticket.ts --local --books tbf21 --days 30                       # ローカルで試す
+node scripts/issue-ticket.ts --remote --books tbf21,tbf20 --until 2027-03-31        # 本番。期限は日本時間のその日の終わり
+node scripts/issue-ticket.ts --remote --all --max 0 --note "見本誌"                 # 全冊、回数無制限
+node scripts/issue-ticket.ts --remote --books tbf21 --dry-run                       # 書かずに SQL と URL を見る
+```
+
+URL とダウンロードコード、QR(PNG / SVG)、メモが `tickets/<券 ID>.*` に出る(gitignore 済み)。取り消しは `/admin/purchases/<購入 ID>`。
+`--remote` には本番の署名鍵が要る。`.secrets/signing-production.env` に `.dev.vars` と同じ形式(`SIGNING_KEYS` と `SIGNING_KEY_CURRENT`)で置く。このファイルはコミットしない。
 
 ## POS のオフライン動作
 
