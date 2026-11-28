@@ -90,7 +90,7 @@ npm run typecheck
 - `SIGNING_KEYS`(JSON `{"1":"<base64>"}`)と `SIGNING_KEY_CURRENT`: 署名鍵。ローカルは `.dev.vars`、本番は `wrangler secret put`。リポジトリには入れない
 - `RESEND_API_KEY`: Resend の API キー(secret)。ローカルは `MAIL_DRY_RUN=1` で送らずログに出す
 - `MAIL_FROM`(wrangler.jsonc の vars): 送信元。428lab.net の DNS が Cloudflare に来るまでは Resend の検証用ドメイン
-- `TICKET_TTL_DAYS` / `MAX_DOWNLOADS_PER_BOOK`(vars): 券の期限(日)と本ごとのダウンロード上限(券ごとの値が 0 なら無制限。コマンド発行だけが使う)
+- `TICKET_TTL_DAYS` / `MAX_DOWNLOADS_PER_BOOK`(vars): 券の期限(日)と本ごとのダウンロード上限(券ごとの値が 0 なら無制限。コマンド発行だけが使う)。券の期限はイベントごとに「この日まで」で上書きできる(管理画面の「イベントと価格」。`events.ticket_until`、日本時間のその日の終わり)。上書きがあるイベントでは POS もコマンド発行もそれに従う
 - `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`(vars): `/admin` を開くための Cloudflare Access の値。未設定なら `/admin` は 403
 - `ADMIN_AUTH_DISABLED=1`(`.dev.vars` のみ): ローカルで `/admin` の確認を外す。localhost と LAN の IP で開いたときだけ効く
 

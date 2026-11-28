@@ -1,5 +1,6 @@
 /** 購入の記録と券の発行(POS の確定で呼ぶ) */
 import { type Bindings, maxDownloadsPerBook, ticketTtlSeconds } from "../env";
+import { ticketExpiry } from "./events";
 import { newId } from "./id";
 import { currentKeyId, getKeyRing } from "./keys";
 import { issueTicketUrl } from "./sign";
@@ -49,7 +50,7 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
     if (existing) return existing;
   }
 
-  const event = await env.DB.prepare("SELECT id FROM events WHERE id = ?1").bind(input.event_id).first<{ id: string }>();
+  const event = await env.DB.prepare("SELECT id, ticket_until FROM events WHERE id = ?1").bind(input.event_id).first<{ id: string; ticket_until: string | null }>();
   if (!event) throw new PurchaseError("イベントが見つかりません", 404);
 
   // 数量をまとめ、価格はクライアントを信じず DB から引く。イベントごとの価格(event_prices)があればそれ、無ければ既定(variants.price_jpy)
@@ -105,8 +106,13 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
 
   let ticket: IssuedTicket | null = null;
   if (ebookBooks.length > 0) {
+    // 券の期限はイベントのもの(日本時間のその日の終わり)。無ければ購入から TICKET_TTL_DAYS 日。
+    // 期限を過ぎたイベントで券を出すと、お客さまが開いた時点で 410 になるので、ここで断る(購入は記録しない)
+    const exp = ticketExpiry(event, now, ticketTtlSeconds(env));
+    if (exp <= now) {
+      throw new PurchaseError(`このイベントの券の期限(${event.ticket_until!.replace(/-/g, "/")})を過ぎています。「イベントと価格」で期限を直してください`);
+    }
     const token = newId();
-    const exp = now + ticketTtlSeconds(env);
     const keyId = currentKeyId(env);
     const ring = await getKeyRing(env);
     const issued = await issueTicketUrl(ring, keyId, baseUrl, token, exp, ebookBooks);

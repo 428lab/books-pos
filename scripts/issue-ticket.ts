@@ -8,7 +8,7 @@
  * オプション
  *   --local | --remote      どの D1 と鍵を使うか(既定 --local)。--remote は本番 D1 に購入と券の行を作る
  *   --books a,b,c | --all   渡す本の id(電子版の品目と PDF がある本)。--all は公開中の全部
- *   --days N | --until YYYY-MM-DD   期限(既定 365 日。--until は日本時間のその日の終わりまで)
+ *   --days N | --until YYYY-MM-DD   期限(省略すると --event のイベントの券の期限、それも無ければ 365 日。--until は日本時間のその日の終わりまで)
  *   --max N                 本ごとのダウンロード上限(既定 5。0 で無制限)
  *   --event ID              購入を紐づけるイベント(既定 other)
  *   --note TEXT             購入の note(既定「コマンドで発行」)。集計には「その他 ¥0」の購入として載る
@@ -42,7 +42,8 @@ function fail(msg: string): never {
 type Args = {
   mode: "local" | "remote";
   books: string[] | "all";
-  exp: number;
+  /** --days / --until で決めた期限。省略時は null(イベントの券の期限か 365 日に従う) */
+  expArg: number | null;
   max: number;
   event: string;
   note: string;
@@ -65,20 +66,20 @@ function parseArgs(argv: string[]): Args {
   if (books !== "all" && books.some((b) => !/^[a-z0-9][a-z0-9-]{0,40}$/.test(b))) fail("--books の id が不正です");
 
   const now = Math.floor(Date.now() / 1000);
-  let exp: number;
+  let expArg: number | null = null;
   const until = get("--until");
   const days = get("--days");
   if (until && days) fail("--days と --until は同時に指定できません");
   if (until) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) fail("--until は YYYY-MM-DD で指定してください");
-    exp = Math.floor(Date.parse(`${until}T23:59:59+09:00`) / 1000);
-    if (!Number.isFinite(exp)) fail("--until の日付が読めません");
-  } else {
-    const d = days === undefined ? 365 : Number(days);
+    expArg = endOfDayJst(until);
+    if (!Number.isFinite(expArg)) fail("--until の日付が読めません");
+  } else if (days !== undefined) {
+    const d = Number(days);
     if (!Number.isInteger(d) || d <= 0 || d > 3650) fail("--days は 1〜3650 の整数にしてください");
-    exp = now + d * 86400;
+    expArg = now + d * 86400;
   }
-  if (exp <= now) fail("期限が過去です");
+  if (expArg !== null && expArg <= now) fail("期限が過去です");
 
   const max = get("--max") === undefined ? 5 : Number(get("--max"));
   if (!Number.isInteger(max) || max < 0 || max > 100000) fail("--max は 0(無制限)以上の整数にしてください");
@@ -88,7 +89,12 @@ function parseArgs(argv: string[]): Args {
   const note = (get("--note") ?? "コマンドで発行").slice(0, 500);
   const baseUrl = (get("--base-url") ?? DEFAULT_BASE[mode]).replace(/\/+$/, "");
   if (!/^https?:\/\/[^/\s]+$/.test(baseUrl)) fail("--base-url はスキームとホストだけにしてください(例: https://books.428lab.net)");
-  return { mode, books, exp, max, event, note, baseUrl, out: resolve(ROOT, get("--out") ?? "tickets"), dryRun: has("--dry-run") };
+  return { mode, books, expArg, max, event, note, baseUrl, out: resolve(ROOT, get("--out") ?? "tickets"), dryRun: has("--dry-run") };
+}
+
+/** 'YYYY-MM-DD' の日本時間での終わり(src/lib/events.ts の endOfDayJst と同じ) */
+function endOfDayJst(date: string): number {
+  return Math.floor(Date.parse(`${date}T23:59:59+09:00`) / 1000);
 }
 
 // ---------- 鍵(src/lib/sign.ts と同じ計算) ----------
@@ -179,24 +185,28 @@ async function main(): Promise<void> {
   const bad = rows.filter((r) => !r.variant_id || !r.pdf_key);
   if (bad.length) fail(`電子版の品目か PDF がありません: ${bad.map((r) => r.id).join(", ")}`);
   if (rows.length === 0) fail("渡せる本がありません");
-  const ev = d1<{ id: string; name: string }>(a.mode, `SELECT id, name FROM events WHERE id = ${q(a.event)};`);
+  const ev = d1<{ id: string; name: string; ticket_until: string | null }>(a.mode, `SELECT id, name, ticket_until FROM events WHERE id = ${q(a.event)};`);
   if (ev.length === 0) fail(`イベントが見つかりません: ${a.event}`);
 
-  // 行を作る。価格 0 の「その他」の購入として記録し、券を 1 枚付ける
+  // 期限: --days / --until が無ければ、イベントの券の期限(日本時間のその日の終わり)。それも無ければ 365 日(Worker の POS と同じ決め方)
   const now = Math.floor(Date.now() / 1000);
+  const exp = a.expArg ?? (ev[0]!.ticket_until ? endOfDayJst(ev[0]!.ticket_until) : now + 365 * 86400);
+  if (exp <= now) fail(`イベント ${a.event} の券の期限(${ev[0]!.ticket_until})を過ぎています。--until か --days で指定するか、管理画面で期限を直してください`);
+
+  // 行を作る。価格 0 の「その他」の購入として記録し、券を 1 枚付ける
   const purchaseId = newId();
   const token = newId();
   const createdBy = `cli:${userInfo().username}`;
   const sql = [
     `INSERT INTO purchases (id, event_id, payment_method, total_jpy, note, created_by, created_at) VALUES (${q(purchaseId)}, ${q(a.event)}, 'other', 0, ${q(a.note)}, ${q(createdBy)}, ${now});`,
     `INSERT INTO purchase_items (purchase_id, variant_id, quantity, unit_price_jpy) VALUES ${rows.map((r) => `(${q(purchaseId)}, ${q(r.variant_id!)}, 1, 0)`).join(", ")};`,
-    `INSERT INTO tokens (id, purchase_id, exp, key_id, max_downloads_per_book, created_at) VALUES (${q(token)}, ${q(purchaseId)}, ${a.exp}, ${Number(keyId)}, ${a.max}, ${now});`,
+    `INSERT INTO tokens (id, purchase_id, exp, key_id, max_downloads_per_book, created_at) VALUES (${q(token)}, ${q(purchaseId)}, ${exp}, ${Number(keyId)}, ${a.max}, ${now});`,
   ].join("\n");
 
-  const sig = sign(key, token, a.exp);
-  const url = `${a.baseUrl}/d/${token}?exp=${a.exp}&k=${keyId}&sig=${sig}&b=${rows.map((r) => r.id).join(",")}`;
+  const sig = sign(key, token, exp);
+  const url = `${a.baseUrl}/d/${token}?exp=${exp}&k=${keyId}&sig=${sig}&b=${rows.map((r) => r.id).join(",")}`;
   const code = `${token.slice(0, 5)}-${token.slice(5)}`;
-  const expLabel = new Date(a.exp * 1000).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const expLabel = new Date(exp * 1000).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   if (a.dryRun) {
     console.log("--- dry-run: D1 には書きません ---");
@@ -228,7 +238,7 @@ async function main(): Promise<void> {
   writeFileSync(
     `${base}.json`,
     JSON.stringify(
-      { token, code, purchase_id: purchaseId, url, exp: a.exp, max: a.max, mode: a.mode, issued_at: now, books: rows.map((r) => ({ id: r.id, title: r.title })) },
+      { token, code, purchase_id: purchaseId, url, exp, max: a.max, mode: a.mode, issued_at: now, books: rows.map((r) => ({ id: r.id, title: r.title })) },
       null,
       2,
     ),

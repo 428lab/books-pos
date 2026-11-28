@@ -20,6 +20,9 @@ code.id{font-size:12px;color:var(--muted);word-break:normal}
 /* 「このイベントだけ」の印(events.client.js も span.chip.ov を作る) */
 .chip{display:inline-flex;align-items:center;font-size:11px;font-weight:600;line-height:1;padding:3px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .chip.ov{color:var(--primary);border-color:var(--primary-line);background:var(--primary-soft)}
+/* 券の期限を過ぎたイベントの印(events.client.js も .bad を付け外しする) */
+.chip.bad,.bad{color:var(--danger)}
+.chip.bad{border-color:var(--danger);background:var(--danger-soft);font-weight:700}
 .toast.plain{bottom:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 details.more>summary{cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--link);list-style:none}
@@ -143,6 +146,21 @@ function fmtNum(n: number | null): string {
   return n === null ? "" : n.toLocaleString("ja-JP");
 }
 
+/**
+ * 券の期限の 1 行。events.client.js の ticketLine と同じ文言にしておく。
+ * 期限を過ぎていると POS は電子版を含む購入を断るので、ここで赤く示す
+ */
+function ticketLine(e: { ticket_until: string | null; ticket_expired: boolean }, ttlDays: number): Html {
+  if (!e.ticket_until) return html`<span id="ev-ticket" class="tnum">券は購入から ${ttlDays} 日</span>`;
+  if (e.ticket_expired) return html`<span id="ev-ticket" class="tnum bad">券の期限 ${fmtDate(e.ticket_until)} を過ぎています</span>`;
+  return html`<span id="ev-ticket" class="tnum">券は ${fmtDate(e.ticket_until)} まで</span>`;
+}
+
+/** 券の期限の欄の説明(追加フォームと編集フォームで同じ) */
+function ticketHint(ttlDays: number): string {
+  return `この日(日本時間)の終わりまでダウンロードをリクエストできます。空欄なら購入から ${ttlDays} 日。開催日より前にはできません。`;
+}
+
 /** 一覧のカードに添える、いちばん新しい本のそのイベントでの価格(例: 未来を掴め 紙 ¥1,500 · 電子 ¥1,000) */
 function headlineLine(h: Headline, eventId: string): Html {
   if (!h.book) return html``;
@@ -156,17 +174,23 @@ function headlineLine(h: Headline, eventId: string): Html {
 
 function eventCard(e: EventSummary, h: Headline): Html {
   const range = dateRange(e.starts_on, e.ends_on);
+  // 券の期限は入れたイベントだけに出す(通常のままなら書かない。行が長くなるだけで判断に効かない)
+  const ticket = e.ticket_until
+    ? e.ticket_expired
+      ? html`<span class="bad">券の期限 ${fmtDate(e.ticket_until)} を過ぎています</span>`
+      : html`<span>券は <b>${fmtDate(e.ticket_until)}</b> まで</span>`
+    : "";
   return html`<li>
   <a class="ev${e.is_current ? " current" : ""}" href="/admin/events/${e.id}">
-    <div class="name">${e.name}${e.is_current ? html`<span class="badge ok">開催中</span>` : ""}</div>
-    <div class="line tnum"><span>${range ?? "日付なし"}</span><span>通常と違う価格 <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span></div>
+    <div class="name">${e.name}${e.is_current ? html`<span class="badge ok">開催中</span>` : ""}${e.ticket_expired ? html`<span class="chip bad">券の期限切れ</span>` : ""}</div>
+    <div class="line tnum"><span>${range ?? "日付なし"}</span><span>通常と違う価格 <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span>${ticket}</div>
     ${headlineLine(h, e.id)}
     <span class="go" aria-hidden="true">›</span>
   </a>
 </li>`;
 }
 
-export function eventsPage(p: { events: EventSummary[]; today: string; headline: Headline }): Html {
+export function eventsPage(p: { events: EventSummary[]; today: string; headline: Headline; ttlDays: number }): Html {
   const body = html`
 ${adminTabs("events")}
 <main class="adm-main" data-page="events">
@@ -193,6 +217,11 @@ ${adminTabs("events")}
         <div class="two">
           <div class="fld"><label for="ne-starts">開始日<span class="opt">任意</span></label><input type="date" id="ne-starts" name="starts_on"></div>
           <div class="fld"><label for="ne-ends">終了日<span class="opt">任意</span></label><input type="date" id="ne-ends" name="ends_on"></div>
+        </div>
+        <div class="fld">
+          <label for="ne-until">券の期限<span class="opt">任意</span></label>
+          <input type="date" id="ne-until" name="ticket_until" aria-describedby="ne-until-hint">
+          <p id="ne-until-hint" class="hint">${ticketHint(p.ttlDays)}</p>
         </div>
         <div class="fld">
           <label for="ne-copy">価格</label>
@@ -279,19 +308,19 @@ function bookRow(b: PriceBookRow): Html {
 </tr>`;
 }
 
-export function eventPricesPage(t: EventPriceTable): Html {
+export function eventPricesPage(t: EventPriceTable, ttlDays: number): Html {
   const e = t.event;
   const range = dateRange(e.starts_on, e.ends_on);
   const body = html`
 ${adminTabs("events", { posEvent: e.id })}
-<main class="adm-main has-bar" data-page="prices" data-event="${e.id}" data-has-purchases="${e.has_purchases ? 1 : 0}">
+<main class="adm-main has-bar" data-page="prices" data-event="${e.id}" data-has-purchases="${e.has_purchases ? 1 : 0}" data-ttl-days="${ttlDays}">
   ${pageHead({
     back: { href: "/admin/events", label: "イベント一覧" },
     title: html`<span id="ev-name">${e.name}</span><span class="badge ok" id="ev-now"${e.is_current ? "" : html` hidden`}>開催中</span>`,
-    sub: html`<span id="ev-date" class="tnum">${range ?? "日付なし"}</span><span>通常と違う価格 <b id="ev-overrides">${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span><code class="id">ID ${e.id}</code>`,
+    sub: html`<span id="ev-date" class="tnum">${range ?? "日付なし"}</span>${ticketLine(e, ttlDays)}<span>通常と違う価格 <b id="ev-overrides">${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span><code class="id">ID ${e.id}</code>`,
   })}
-  <details class="more" id="edit-event">
-    <summary>名前と日付を直す</summary>
+  <details class="more" id="edit-event"${e.ticket_expired ? " open" : ""}>
+    <summary>名前・日付・券の期限を直す</summary>
     <form id="edit-form" class="stack" novalidate>
       <div class="fld"><label for="ed-name">名前</label><input type="text" id="ed-name" name="name" required maxlength="80" autocomplete="off" value="${e.name}"></div>
       <div class="two">
@@ -299,8 +328,13 @@ ${adminTabs("events", { posEvent: e.id })}
         <div class="fld"><label for="ed-ends">終了日<span class="opt">任意</span></label><input type="date" id="ed-ends" name="ends_on" value="${e.ends_on ?? ""}"></div>
       </div>
       <p class="hint">日付を空にすると消えます。今日が開始日と終了日の間なら「開催中」になり、POS を開いたときに最初に選ばれます。</p>
+      <div class="fld">
+        <label for="ed-until">券の期限<span class="opt">任意</span></label>
+        <input type="date" id="ed-until" name="ticket_until" value="${e.ticket_until ?? ""}" aria-describedby="ed-until-hint">
+        <p id="ed-until-hint" class="hint">${ticketHint(ttlDays)}${e.ticket_expired ? " 期限を過ぎているので、いまこのイベントでは電子版を含む購入を記録できません。" : ""}</p>
+      </div>
       <p id="ed-err" class="err" role="alert" aria-live="assertive"></p>
-      <div class="btns"><button type="submit" class="btn-primary" id="ed-submit">名前と日付を保存</button><button type="button" id="ed-cancel">やめる</button></div>
+      <div class="btns"><button type="submit" class="btn-primary" id="ed-submit">保存</button><button type="button" id="ed-cancel">やめる</button></div>
     </form>
   </details>
 

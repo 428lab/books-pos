@@ -38,6 +38,13 @@ export type EventSummary = {
   has_purchases: boolean;
   /** 今日(日本時間)が開催期間に入っているか */
   is_current: boolean;
+  /**
+   * 券(ダウンロード)のリクエスト期限。'YYYY-MM-DD' なら日本時間のその日の終わりまで。
+   * null なら通常(購入から TICKET_TTL_DAYS 日)。このイベントで出す券の exp に使う
+   */
+  ticket_until: string | null;
+  /** ticket_until が今日(日本時間)より前。このままだと券を出せないので POS は電子版を含む購入を断る */
+  ticket_expired: boolean;
 };
 
 export type PriceCell = {
@@ -72,7 +79,7 @@ export type Prices = Record<Kind, number | null>;
 /** イベント一覧に添える、いちばん新しい本の価格(イベントごとの実効価格) */
 export type Headline = { book: { id: string; title: string } | null; defaults: Prices; by_event: Record<string, Prices> };
 
-export type EventInput = { id?: string | null; name: string; starts_on?: string | null; ends_on?: string | null; copy_from?: string | null };
+export type EventInput = { id?: string | null; name: string; starts_on?: string | null; ends_on?: string | null; ticket_until?: string | null; copy_from?: string | null };
 export type PriceEntry = { book_id: string; kind: Kind; price_jpy: number | null };
 
 export async function headlinePrices(db: D1Database): Promise<Headline> {
@@ -104,22 +111,52 @@ export function isCurrent(e: { starts_on: string | null; ends_on: string | null 
   return !!e.starts_on && !!e.ends_on && e.starts_on <= today && today <= e.ends_on;
 }
 
+/** 'YYYY-MM-DD' の、日本時間でのその日の終わり(23:59:59)の unix 秒 */
+export function endOfDayJst(date: string): number {
+  return Math.floor(Date.parse(`${date}T23:59:59+09:00`) / 1000);
+}
+
+/** このイベントで出す券の期限。券の期限(ticket_until)があればその日の終わり、無ければ購入時刻 + 通常の日数 */
+export function ticketExpiry(e: { ticket_until: string | null }, now: number, ttlSeconds: number): number {
+  return e.ticket_until ? endOfDayJst(e.ticket_until) : now + ttlSeconds;
+}
+
 /** POS の既定のイベント。開催中のものがあればそれ、無ければ一番新しいもの */
 export function defaultEventId(events: { id: string; starts_on: string | null; ends_on: string | null }[], today: string): string | null {
   return (events.find((e) => isCurrent(e, today)) ?? events[0])?.id ?? null;
 }
 
-type EventRow = { id: string; name: string; starts_on: string | null; ends_on: string | null; overrides: number; purchases: number; all_purchases: number };
+type EventRow = {
+  id: string;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  ticket_until: string | null;
+  overrides: number;
+  purchases: number;
+  all_purchases: number;
+};
 
 const EVENT_SELECT = `
-  SELECT e.id, e.name, e.starts_on, e.ends_on,
+  SELECT e.id, e.name, e.starts_on, e.ends_on, e.ticket_until,
          (SELECT COUNT(*) FROM event_prices ep WHERE ep.event_id = e.id) AS overrides,
          (SELECT COUNT(*) FROM purchases p WHERE p.event_id = e.id AND p.voided_at IS NULL) AS purchases,
          (SELECT COUNT(*) FROM purchases p WHERE p.event_id = e.id) AS all_purchases
     FROM events e`;
 
 function summarize(r: EventRow, today: string): EventSummary {
-  return { id: r.id, name: r.name, starts_on: r.starts_on, ends_on: r.ends_on, overrides: r.overrides, purchases: r.purchases, has_purchases: r.all_purchases > 0, is_current: isCurrent(r, today) };
+  return {
+    id: r.id,
+    name: r.name,
+    starts_on: r.starts_on,
+    ends_on: r.ends_on,
+    overrides: r.overrides,
+    purchases: r.purchases,
+    has_purchases: r.all_purchases > 0,
+    is_current: isCurrent(r, today),
+    ticket_until: r.ticket_until,
+    ticket_expired: r.ticket_until !== null && r.ticket_until < today,
+  };
 }
 
 export async function listEvents(db: D1Database, today = todayJst()): Promise<EventSummary[]> {
@@ -147,15 +184,19 @@ function cleanDate(v: unknown, label: string): string | null {
   return v;
 }
 
-function checkRange(starts: string | null, ends: string | null): void {
+function checkRange(starts: string | null, ends: string | null, until: string | null): void {
   if (starts && ends && starts > ends) throw new EventError("終了日が開始日より前です");
+  // 開催中に買った人の券がその場で期限切れにならないように、券の期限は開催日(終了日、無ければ開始日)以降にする
+  const last = ends ?? starts;
+  if (until && last && until < last) throw new EventError("券の期限が開催日より前です");
 }
 
 export async function createEvent(db: D1Database, input: EventInput, today = todayJst()): Promise<EventSummary> {
   const name = cleanName(input.name);
   const starts = cleanDate(input.starts_on, "開始日");
   const ends = cleanDate(input.ends_on, "終了日");
-  checkRange(starts, ends);
+  const until = cleanDate(input.ticket_until, "券の期限");
+  checkRange(starts, ends, until);
   let id: string;
   if (input.id === undefined || input.id === null || input.id === "") {
     id = `ev-${newId(6)}`;
@@ -166,7 +207,7 @@ export async function createEvent(db: D1Database, input: EventInput, today = tod
   if (await db.prepare("SELECT 1 FROM events WHERE id = ?1").bind(id).first()) throw new EventError(`ID ${id} は既にあります`, 409);
   const from = input.copy_from ? await requireEvent(db, input.copy_from, "コピー元のイベント") : null;
 
-  const stmts = [db.prepare("INSERT INTO events (id, name, starts_on, ends_on) VALUES (?1, ?2, ?3, ?4)").bind(id, name, starts, ends)];
+  const stmts = [db.prepare("INSERT INTO events (id, name, starts_on, ends_on, ticket_until) VALUES (?1, ?2, ?3, ?4, ?5)").bind(id, name, starts, ends, until)];
   if (from) {
     stmts.push(
       db.prepare("INSERT INTO event_prices (event_id, variant_id, price_jpy) SELECT ?1, variant_id, price_jpy FROM event_prices WHERE event_id = ?2").bind(id, from.id),
@@ -179,15 +220,16 @@ export async function createEvent(db: D1Database, input: EventInput, today = tod
 export async function updateEvent(
   db: D1Database,
   id: string,
-  patch: { name?: unknown; starts_on?: unknown; ends_on?: unknown },
+  patch: { name?: unknown; starts_on?: unknown; ends_on?: unknown; ticket_until?: unknown },
   today = todayJst(),
 ): Promise<EventSummary> {
   const cur = await requireEvent(db, id);
   const name = patch.name === undefined ? cur.name : cleanName(patch.name);
   const starts = patch.starts_on === undefined ? cur.starts_on : cleanDate(patch.starts_on, "開始日");
   const ends = patch.ends_on === undefined ? cur.ends_on : cleanDate(patch.ends_on, "終了日");
-  checkRange(starts, ends);
-  await db.prepare("UPDATE events SET name = ?1, starts_on = ?2, ends_on = ?3 WHERE id = ?4").bind(name, starts, ends, id).run();
+  const until = patch.ticket_until === undefined ? cur.ticket_until : cleanDate(patch.ticket_until, "券の期限");
+  checkRange(starts, ends, until);
+  await db.prepare("UPDATE events SET name = ?1, starts_on = ?2, ends_on = ?3, ticket_until = ?4 WHERE id = ?5").bind(name, starts, ends, until, id).run();
   return (await getEvent(db, id, today))!;
 }
 

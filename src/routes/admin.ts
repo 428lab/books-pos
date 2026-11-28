@@ -62,7 +62,7 @@ app.get("/manifest.webmanifest", (c) =>
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#2b6cb0"/><text x="64" y="80" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">428</text></svg>`;
 app.get("/icon.svg", (c) => c.body(ICON_SVG, 200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }));
 
-type EventRow = { id: string; name: string; starts_on: string | null; ends_on: string | null };
+type EventRow = { id: string; name: string; starts_on: string | null; ends_on: string | null; ticket_until: string | null };
 type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; sort: number };
 type VariantRow = { id: string; book_id: string; kind: "paper" | "ebook" | "set"; price_jpy: number | null };
 type EventPriceRow = { event_id: string; variant_id: string; price_jpy: number };
@@ -70,7 +70,8 @@ type EventPriceRow = { event_id: string; variant_id: string; price_jpy: number }
 app.get("/api/catalog", async (c) => {
   const db = c.env.DB;
   const [events, books, variants, overrides] = await Promise.all([
-    db.prepare("SELECT id, name, starts_on, ends_on FROM events ORDER BY starts_on DESC, id").all<EventRow>(),
+    // ticket_until は POS が「券は○日まで」「期限を過ぎている」を出すのに使う
+    db.prepare("SELECT id, name, starts_on, ends_on, ticket_until FROM events ORDER BY starts_on DESC, id").all<EventRow>(),
     db.prepare("SELECT id, title, subtitle, event_label, cover_key, sort FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db.prepare(
       "SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1 ORDER BY CASE kind WHEN 'set' THEN 0 WHEN 'ebook' THEN 1 ELSE 2 END",

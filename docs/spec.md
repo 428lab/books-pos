@@ -16,7 +16,7 @@
 | 基盤 | Cloudflare Workers(Hono, TypeScript)+ D1 + R2。メール送信は Resend |
 | 公開ホスト | `books.428lab.net`(2026-11-28 に Worker の Custom Domain として接続)。`books.shino3.workers.dev` は動作確認用と発行済みの券の宛先として残す |
 | 購入者の紐づけ | 第 1 段階は券と期限のみ。URL は最初から購入 ID ベースにし、第 2 段階でメール紐づけ(claim)を足す |
-| 券の期限 | 購入から 365 日。再発行で延長できる |
+| 券の期限 | 購入から 365 日(`TICKET_TTL_DAYS`)。再発行で延長できる。イベントごとに「この日まで」(`events.ticket_until`、日本時間のその日の終わり)で上書きでき、管理画面の「イベントと価格」で入れる。期限を過ぎたイベントでは POS が電子版を含む購入を断る(2026-11-28 追加) |
 | オフライン | オンライン前提。POS の購入記録だけはオフラインでも溜められる PWA にする。QR 発行には通信が要る |
 | 商品の形 | 本ごとに「紙 + 電子」(`set`)と「電子」(`ebook`)の 2 つのバリアント(2026-11-28 に技術書典へ合わせて紙のみを廃止。`paper` は過去の購入記録のため種類としては残し、品目は無効化)。無償配布物は価格 0 の品目として数だけ記録。価格はイベントごとに変えられる(`event_prices`。無ければ既定の `variants.price_jpy`。2026-11-28 追加) |
 | 管理画面の見た目 | 業務系。ライト固定でダークモードは無し。白いパネルと薄い罫線、プライマリは 1 色、角丸と装飾は最小。どのページも「固定ヘッダ(タブ)→ 見出し行 → 本文」の同じ構造にして視線を散らさない(2026-11-28) |
@@ -35,7 +35,7 @@
 5. **公開面(`/`、`/book/:id`)**: 旧サイト books.428lab.net をそのまま継承する。トップはメインビジュアル(スライド)、お知らせ、新作、既刊一覧に「ダウンロードコードをお持ちの方」の入力欄を添える。書籍詳細は旧サイトの個別ページと同じ項目(長い紹介文、出展スペース、紙面サンプルのモーダル、目次、書いた人たち、本誌内で紹介したサイト、正誤情報、SNS シェア)。表紙は `/covers/*`、紙面サンプルは `/samples/*`、ロゴ・アイコン・メインビジュアルは `/site/*` で配信する。作りは「公開面の作り」の節に。
 6. **集計(`/admin/report`)**: イベント別の数と金額。CSV 出力。
 8. **売上の後入力(`/admin/sales`、2026-11-28 追加)**: 技術書典のマーケットや後払いなど、POS を通らずに売れた分を「イベント × 月 × 品目 × 数量」で入れる。券は出さない。単価は入れた時点のそのイベントの価格を写す(あとで価格を変えても過去の行は変わらない。数量を直すと新しい価格)。0 にすると行が消える。集計に会場の売上と並べて載せ、CSV には月ごとに 1 行で続ける。後入力のあるイベントは消せない。
-7. **イベントと価格(`/admin/events`、2026-11-28 追加)**: イベントの追加・名前と日付の修正・削除(購入の記録があるものは消せない)と、イベントごとの価格表。本 × 3 種類のセルに入れた値がそのイベントの価格になり、空欄は既定(`data/books.yaml` の `prices`)に従う。別のイベントの価格を丸ごとコピーできる(作るときも、あとからも)。品目がまだ無い組み合わせ(seed の `prices` に無い種類)に価格を入れると既定 null の品目が作られる。
+7. **イベントと価格(`/admin/events`、2026-11-28 追加)**: イベントの追加・名前と日付と券の期限の修正・削除(購入の記録があるものは消せない)と、イベントごとの価格表。券の期限は開催日(終了日、無ければ開始日)より前にはできない。期限を過ぎたイベントは一覧と価格表に赤く出し、POS の価格の行にも「券の期限○日を過ぎています」と出す。本 × 3 種類のセルに入れた値がそのイベントの価格になり、空欄は既定(`data/books.yaml` の `prices`)に従う。別のイベントの価格を丸ごとコピーできる(作るときも、あとからも)。品目がまだ無い組み合わせ(seed の `prices` に無い種類)に価格を入れると既定 null の品目が作られる。
 
 ## データモデル(D1)
 
@@ -48,7 +48,7 @@ books          (id TEXT PK, slug TEXT UNIQUE, title TEXT, subtitle TEXT, event_l
 code_attempts  (id INTEGER PK, ip_hash TEXT, attempted_at INTEGER)   -- ダウンロードコード入力の失敗記録(0003)
 variants       (id TEXT PK, book_id TEXT, kind TEXT CHECK(kind IN ('paper','ebook','set')),
                 price_jpy INTEGER, is_active INTEGER)
-events         (id TEXT PK, name TEXT, starts_on TEXT, ends_on TEXT)
+events         (id TEXT PK, name TEXT, starts_on TEXT, ends_on TEXT, ticket_until TEXT)   -- ticket_until: 券のリクエスト期限 'YYYY-MM-DD'(日本時間のその日の終わり)。NULL なら購入から TICKET_TTL_DAYS 日(0006)
 event_prices   (event_id TEXT, variant_id TEXT, price_jpy INTEGER CHECK(>= 0), PK(event_id, variant_id))   -- イベントごとの価格。行が無ければ variants.price_jpy(0004)
 sales_entries  (id INTEGER PK, event_id TEXT, month TEXT 'YYYY-MM', variant_id TEXT, quantity INTEGER CHECK(> 0),
                 unit_price_jpy INTEGER, updated_at INTEGER, updated_by TEXT, UNIQUE(event_id, month, variant_id))   -- 後から入れる売上(0005)
@@ -76,7 +76,7 @@ https://books.428lab.net/d/{token}?exp={unixtime}&k={keyId}&sig={sig}
 sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 文字(128 bit)
 ```
 
-- `exp` は発行時に「購入日から 365 日」を計算した絶対時刻。検証は `exp > now` と署名一致だけ。購入時刻は `purchases.created_at` にある。
+- `exp` は発行時に計算した絶対時刻。イベントに券の期限(`events.ticket_until`)があれば日本時間のその日の 23:59:59、無ければ「購入日から 365 日」。検証は `exp > now` と署名一致だけ。購入時刻は `purchases.created_at` にある。
 - `k` は鍵の世代番号。鍵は `SIGNING_KEYS`(JSON `{"1":"<base64>"}`)と `SIGNING_KEY_CURRENT` を wrangler の secret に持つ。入れ替えても古い券は死なない。
 - 発行する URL の末尾には `&b=tbf21,tbf20` のように買った電子版の本の id を付ける(2026-11-22 追加)。これは URL を見れば何の券か分かるための手がかりで、署名には含めず、権限の判断にも使わない。落とせる本は必ず `tokens → purchases → purchase_items` から引くので、`b` を書き換えても落とせる本は増えない(テストあり)。価格は載せない。
 - **署名だけで完結させず、必ず DB を引く**。署名は偽造を防ぎ、DB は失効(`revoked_at`)と回数制限を可能にする。
@@ -91,7 +91,7 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 1. イベントを選ぶ(既定は開催中のもの。価格表から戻ったときは `?event=` のもの)。イベントを切り替えると価格もそのイベントのものに変わる(価格未定になった品目はカートから外す)。商品の上に「価格は○○のもの(通常と違う価格 N 件)」と「価格を直す」の 1 行を出し、管理画面はどのページも一番上に同じタブ(レジ / 集計 / 売上入力 / イベントと価格)を固定し、POS のヘッダはイベントの選択と履歴だけにする(行き先を探させない、視線を散らさない)。商品一覧の API は品目ごとに既定の `price_jpy` と `event_prices {イベント ID: 価格}` を返し、POS 側で引くので、オフラインでも切り替えられる。
 2. 商品グリッド(本 × バリアント)。タップで数量 +1。長押しで −1 か数量入力。
 3. 合計を見て、決済手段のボタン(現金 / PayPay / 技術書典後払い / その他)を押す。押したらそのまま確定(選んでから確定、の 2 段階にしない。2026-11-28 変更)。間違えたら直後の取り消しで戻す。
-4. 確定は `POST /admin/api/purchases`。価格はクライアントを信じず、サーバーがイベントと品目から引く(`event_prices` → `variants.price_jpy` の順)。電子版を含めば券を作り、QR(URL)を画面いっぱいに出す。「次の客」で戻る。
+4. 確定は `POST /admin/api/purchases`。価格はクライアントを信じず、サーバーがイベントと品目から引く(`event_prices` → `variants.price_jpy` の順)。電子版を含めば券を作り、QR(URL)を画面いっぱいに出す。券の期限はイベントの `ticket_until`(日本時間のその日の終わり)、無ければ購入から `TICKET_TTL_DAYS` 日。期限を過ぎたイベントでは 400 で断り、購入も記録しない(お客さまが開いた時点で 410 になる券を出さない)。「次の客」で戻る。
 5. オフライン時は確定内容を IndexedDB のキューに積み、復帰時に送る。`client_id` で重複を弾く。キューにある間は QR を出せない旨を表示する。
 6. 直前の購入の取り消し(数量ミス対応)。取り消しは `purchases` を消さず `note` と `voided_at` を付ける(列を追加する)。
 

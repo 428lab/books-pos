@@ -1,7 +1,7 @@
 /** イベントと、イベントごとの価格の管理。/admin 配下(入口の確認は admin.ts の adminGuard が済ませている) */
 import { Hono } from "hono";
 import eventsClient from "../client/events.client.js";
-import type { AppEnv } from "../env";
+import { type AppEnv, ticketTtlSeconds } from "../env";
 import {
   copyEventPrices,
   createEvent,
@@ -34,14 +34,14 @@ async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<R
 app.get("/events", async (c) => {
   const today = todayJst();
   const [events, headline] = await Promise.all([listEvents(c.env.DB, today), headlinePrices(c.env.DB)]);
-  return c.html(eventsPage({ events, today, headline }));
+  return c.html(eventsPage({ events, today, headline, ttlDays: ticketTtlSeconds(c.env) / 86400 }));
 });
 
 app.get("/events/:id", async (c) => {
   const id = c.req.param("id");
   if (!EVENT_ID_RE.test(id)) return c.notFound();
   try {
-    return c.html(eventPricesPage(await priceTable(c.env.DB, id)));
+    return c.html(eventPricesPage(await priceTable(c.env.DB, id), ticketTtlSeconds(c.env) / 86400));
   } catch (e) {
     if (e instanceof EventError && e.status === 404) return c.notFound();
     throw e;
@@ -63,6 +63,7 @@ app.post("/api/events", async (c) => {
     name: b.name as string,
     starts_on: b.starts_on as string | null | undefined,
     ends_on: b.ends_on as string | null | undefined,
+    ticket_until: b.ticket_until as string | null | undefined,
     copy_from: typeof b.copy_from === "string" && b.copy_from ? b.copy_from : null,
   });
   return c.json({ event }, 201);
@@ -70,7 +71,7 @@ app.post("/api/events", async (c) => {
 
 app.patch("/api/events/:id", async (c) => {
   const b = await readJson(c);
-  const event = await updateEvent(c.env.DB, c.req.param("id"), { name: b.name, starts_on: b.starts_on, ends_on: b.ends_on });
+  const event = await updateEvent(c.env.DB, c.req.param("id"), { name: b.name, starts_on: b.starts_on, ends_on: b.ends_on, ticket_until: b.ticket_until });
   return c.json({ event });
 });
 
