@@ -3,7 +3,7 @@
 四谷ラボ(428lab)がイベントで本を売るための販売基盤。会場のレジ(POS)、電子版のダウンロード券(署名付き URL + QR)、既刊のマスタと公開カタログをひとつにまとめる。
 仕様は [docs/spec.md](docs/spec.md) にある。迷ったら仕様を読み、仕様に無いことは Shino3 さんに聞く。
 
-- 作成: 2026-11-22。GitHub は [428lab/books-pos](https://github.com/428lab/books-pos)(private)。`428lab/books` は別物(Astro 製の既刊紹介ページ、2024〜2025)なので触らない
+- 作成: 2026-11-22。GitHub は [428lab/books-pos](https://github.com/428lab/books-pos)(2026-11-28 に公開。それまでは private)。公開リポジトリなので、本番で生きている券のコード・購入 ID・署名付き URL は README・コメント・テスト・PR に書かない(例は `ab12cd34ef` のようなダミーにする)。`428lab/books` は別物(Astro 製の既刊紹介ページ、2024〜2025)なので触らない
 - 基盤: Cloudflare Workers(Hono, TypeScript)+ D1 + R2、メールは Resend
 - 公開: `books.428lab.net`(2026-11-28 に接続。`wrangler.jsonc` の `routes`)。`books.shino3.workers.dev` は確認用と発行済みの券の宛先として残す
 
