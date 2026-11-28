@@ -21,7 +21,7 @@ export const PDF_BYTES = new TextEncoder().encode("%PDF-1.4\n% test file\n%%EOF\
 /** 本 2 冊(tbf21 電子あり / tbf20)とイベントを入れる。前のテストの残りは消してから入れる */
 export async function seedCatalog() {
   await env.DB.batch(
-    ["code_attempts", "downloads", "mail_log", "tokens", "purchase_items", "purchases", "variants", "books", "events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+    ["code_attempts", "downloads", "mail_log", "tokens", "purchase_items", "purchases", "event_prices", "variants", "books", "events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
   await env.DB.batch([
     env.DB.prepare("INSERT INTO events (id, name, starts_on, ends_on) VALUES ('ev1', 'テストイベント', '2026-11-23', '2026-11-23')"),

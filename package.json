@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "dev:lan": "wrangler dev --ip 0.0.0.0",
+    "dev": "wrangler dev --infer-origin-from-routes=false",
+    "dev:lan": "wrangler dev --ip 0.0.0.0 --infer-origin-from-routes=false",
     "build:css": "sass --no-source-map --style=compressed src/styles/style.scss src/client/site.css",
     "vendor": "scripts/vendor.sh",
     "deploy": "wrangler deploy",

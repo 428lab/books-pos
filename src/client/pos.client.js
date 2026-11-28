@@ -2,6 +2,7 @@
  * - 商品グリッド → 決済手段 → 確定 → QR
  * - オフラインキュー: 確定内容はまず IndexedDB に積み、送れたら消す。client_id でサーバー側が重複を弾く
  * - 商品一覧は localStorage にも控え、通信できないときはそれを使う
+ * - 価格はイベントごとに違うことがある。品目の event_prices {イベント ID: 価格} に選択中のイベントがあればそれ、無ければ price_jpy(既定)
  */
 (function () {
   'use strict';
@@ -71,11 +72,16 @@
     for (var i = 0; i < books.length; i++) for (var j = 0; j < books[i].variants.length; j++) if (books[i].variants[j].id === id) return { v: books[i].variants[j], b: books[i] };
     return null;
   }
-  function total() { var sum = 0; state.cart.forEach(function (q, id) { var f = variantById(id); if (f && f.v.price_jpy != null) sum += f.v.price_jpy * q; }); return sum; }
+  function priceOf(v) {
+    var ep = v.event_prices;
+    if (ep && state.eventId && Object.prototype.hasOwnProperty.call(ep, state.eventId)) return ep[state.eventId];
+    return v.price_jpy;
+  }
+  function total() { var sum = 0; state.cart.forEach(function (q, id) { var f = variantById(id); if (f && priceOf(f.v) != null) sum += priceOf(f.v) * q; }); return sum; }
   function count() { var n = 0; state.cart.forEach(function (q) { n += q; }); return n; }
   function cartLines() {
     var lines = [];
-    state.cart.forEach(function (q, id) { var f = variantById(id); if (f) lines.push({ variant_id: id, quantity: q, label: f.b.title + '(' + KIND[f.v.kind] + ')', amount: (f.v.price_jpy || 0) * q }); });
+    state.cart.forEach(function (q, id) { var f = variantById(id); if (f) lines.push({ variant_id: id, quantity: q, label: f.b.title + '(' + KIND[f.v.kind] + ')', amount: (priceOf(f.v) || 0) * q }); });
     return lines;
   }
 
@@ -84,7 +90,14 @@
     state.catalog.events.forEach(function (e) {
       var o = document.createElement('option'); o.value = e.id; o.textContent = e.name; o.selected = e.id === state.eventId; sel.appendChild(o);
     });
-    sel.onchange = function () { state.eventId = sel.value; };
+    sel.onchange = function () {
+      state.eventId = sel.value;
+      // イベントが変わると価格も変わる。新しいイベントで価格未定になった品目はカートから外す
+      var dropped = 0;
+      state.cart.forEach(function (q, id) { var f = variantById(id); if (!f || priceOf(f.v) == null) { state.cart.delete(id); dropped++; } });
+      if (dropped) toast('このイベントでは価格が未定の品目をカートから外しました');
+      renderGrid(); renderBar();
+    };
   }
   function renderGrid() {
     var grid = $('#grid'); grid.innerHTML = '';
@@ -98,9 +111,10 @@
         var qty = state.cart.get(v.id) || 0;
         var wrap = document.createElement('div'); wrap.className = 'vwrap';
         var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v' + (qty ? ' on' : '');
-        btn.disabled = v.price_jpy == null;
-        btn.setAttribute('aria-label', b.title + ' ' + KIND[v.kind] + (v.price_jpy == null ? '(価格未定)' : ''));
-        btn.innerHTML = '<span class="kind">' + KIND[v.kind] + '</span><span class="price">' + (v.price_jpy == null ? '価格未定' : (v.price_jpy === 0 ? '無料' : yen(v.price_jpy))) + '</span>' + (qty ? '<span class="qty">×' + qty + '</span>' : '');
+        var price = priceOf(v);
+        btn.disabled = price == null;
+        btn.setAttribute('aria-label', b.title + ' ' + KIND[v.kind] + (price == null ? '(価格未定)' : ''));
+        btn.innerHTML = '<span class="kind">' + KIND[v.kind] + '</span><span class="price">' + (price == null ? '価格未定' : (price === 0 ? '無料' : yen(price))) + '</span>' + (qty ? '<span class="qty">×' + qty + '</span>' : '');
         btn.onclick = function () { add(v.id, 1); };
         wrap.appendChild(btn);
         if (qty) {
