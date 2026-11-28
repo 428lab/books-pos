@@ -161,13 +161,14 @@ function ticketHint(ttlDays: number): string {
   return `この日(日本時間)の終わりまでダウンロードをリクエストできます。空欄なら購入から ${ttlDays} 日。開催日より前にはできません。`;
 }
 
-/** 一覧のカードに添える、いちばん新しい本のそのイベントでの価格(例: 未来を掴め 紙 ¥1,500 · 電子 ¥1,000) */
+/** 一覧のカードに添える、そのイベントの時点でいちばん新しかった本の価格(例: 未来を掴め 紙 ¥1,500 · 電子 ¥1,000) */
 function headlineLine(h: Headline, eventId: string): Html {
-  if (!h.book) return html``;
-  const p = h.by_event[eventId] ?? h.defaults;
+  const hl = h.by_event[eventId];
+  if (!hl) return html``;
+  const p = hl.prices;
   // 売る種類(紙+電子 → 電子)の順。paper は売らないので出さない
   const parts = KINDS.filter((k) => p[k] !== null).map((k) => `${KIND_LABEL[k]} ${priceLabel(p[k]!)}`);
-  return html`<div class="line hl tnum"><span class="hl-book">${h.book.title}</span><span>${parts.length ? parts.join(" · ") : "価格未定"}</span></div>`;
+  return html`<div class="line hl tnum"><span class="hl-book">${hl.book.title}</span><span>${parts.length ? parts.join(" · ") : "価格未定"}</span></div>`;
 }
 
 // ---------- 一覧 ----------
@@ -348,7 +349,7 @@ ${adminTabs("events", { posEvent: e.id })}
         <li><span class="dot" aria-hidden="true"></span>未保存</li>
       </ul>
     </div>
-    <p class="p-note">空欄は通常価格(薄い数字)で売ります。金額を入れた欄だけこのイベントの価格になります。0 は無料。「品目なし」の欄に入れて保存すると品目が作られます。</p>
+    <p class="p-note">空欄は通常価格(薄い数字)で売ります。金額を入れた欄だけこのイベントの価格になります。0 は無料。「品目なし」の欄に入れて保存すると品目が作られます。${e.ends_on ?? e.starts_on ? " このイベントの最終日より後に出た本は並びません(レジと売上入力にも出ません)。" : ""}</p>
     ${t.books.length === 0
       ? html`<p class="empty">本がありません。</p>`
       : html`<table class="ptable" id="ptable">

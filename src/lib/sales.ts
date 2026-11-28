@@ -3,7 +3,7 @@
  * 「イベント × 月 × 品目 × 数量」で持ち、集計(/admin/report)に会場の売上と並べて載せる。券は出さない。
  * 単価は保存した時点のそのイベントの価格(event_prices → variants.price_jpy)を写す。価格が未定の品目には数量を入れられない。
  */
-import { EventError, type EventSummary, getEvent, type Kind, KINDS, todayJst } from "./events";
+import { EventError, type EventSummary, existedAt, getEvent, type Kind, KINDS, todayJst } from "./events";
 
 export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_QTY = 100_000;
@@ -69,15 +69,15 @@ export async function listMonths(db: D1Database, eventId: string): Promise<Month
   return results;
 }
 
-type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null };
-type VariantRow = { id: string; book_id: string; kind: Kind; price_jpy: number | null };
+type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; published_on: string | null };
+type VariantRow = { id: string; book_id: string; kind: Kind; price_jpy: number | null; published_on?: string | null };
 type EntryRow = { variant_id: string; quantity: number; unit_price_jpy: number; updated_at: number };
 
 export async function salesGrid(db: D1Database, eventId: unknown, month: unknown): Promise<SalesGrid> {
   const event = await requireEvent(db, eventId);
   const m = cleanMonth(month);
   const [books, variants, entries, months] = await Promise.all([
-    db.prepare("SELECT id, title, subtitle, event_label, cover_key FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
+    db.prepare("SELECT id, title, subtitle, event_label, cover_key, published_on FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db
       .prepare(
         `SELECT v.id, v.book_id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy
@@ -97,7 +97,8 @@ export async function salesGrid(db: D1Database, eventId: unknown, month: unknown
     month: m,
     months,
     updated_at: updated,
-    books: books.results.map((b) => ({
+    // このイベントの時点でまだ出ていなかった本は並べない
+    books: books.results.filter((b) => existedAt(b.published_on, event)).map((b) => ({
       id: b.id,
       title: b.title,
       subtitle: b.subtitle,
@@ -130,7 +131,7 @@ export async function setSales(db: D1Database, input: { event_id: unknown; month
   if (input.entries.length > 500) throw new EventError("一度に入れられるのは 500 件までです");
   const { results: variants } = await db
     .prepare(
-      `SELECT v.id, v.book_id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy
+      `SELECT v.id, v.book_id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy, b.published_on
          FROM variants v JOIN books b ON b.id = v.book_id AND b.is_active = 1
          LEFT JOIN event_prices ep ON ep.variant_id = v.id AND ep.event_id = ?1
         WHERE v.is_active = 1`,
@@ -155,6 +156,7 @@ export async function setSales(db: D1Database, input: { event_id: unknown; month
       stmts.push(db.prepare("DELETE FROM sales_entries WHERE event_id = ?1 AND month = ?2 AND variant_id = ?3").bind(event.id, m, v.id));
       continue;
     }
+    if (!existedAt(v.published_on, event)) throw new EventError(`${key} は、このイベントの時点ではまだ出ていません`);
     if (v.price_jpy === null) throw new EventError(`${key} は価格が未定です。先に「イベントと価格」で価格を入れてください`);
     stmts.push(
       db

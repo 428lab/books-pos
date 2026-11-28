@@ -1,6 +1,6 @@
 /** 購入の記録と券の発行(POS の確定で呼ぶ) */
 import { type Bindings, maxDownloadsPerBook, ticketTtlSeconds } from "../env";
-import { ticketExpiry } from "./events";
+import { existedAt, ticketExpiry } from "./events";
 import { newId } from "./id";
 import { currentKeyId, getKeyRing } from "./keys";
 import { issueTicketUrl } from "./sign";
@@ -38,7 +38,7 @@ export class PurchaseError extends Error {
   }
 }
 
-type VariantRow = { id: string; kind: "paper" | "ebook" | "set"; price_jpy: number | null; is_active: number; book_id: string };
+type VariantRow = { id: string; kind: "paper" | "ebook" | "set"; price_jpy: number | null; is_active: number; book_id: string; published_on: string | null };
 
 export async function createPurchase(env: Bindings, input: PurchaseInput, baseUrl: string, now: number): Promise<PurchaseResult> {
   if (!PAYMENT_METHODS.includes(input.payment_method)) throw new PurchaseError("決済手段が不正です");
@@ -50,7 +50,9 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
     if (existing) return existing;
   }
 
-  const event = await env.DB.prepare("SELECT id, ticket_until FROM events WHERE id = ?1").bind(input.event_id).first<{ id: string; ticket_until: string | null }>();
+  const event = await env.DB.prepare("SELECT id, starts_on, ends_on, ticket_until FROM events WHERE id = ?1")
+    .bind(input.event_id)
+    .first<{ id: string; starts_on: string | null; ends_on: string | null; ticket_until: string | null }>();
   if (!event) throw new PurchaseError("イベントが見つかりません", 404);
 
   // 数量をまとめ、価格はクライアントを信じず DB から引く。イベントごとの価格(event_prices)があればそれ、無ければ既定(variants.price_jpy)
@@ -64,8 +66,9 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
   const ids = [...qtyByVariant.keys()];
   const placeholders = ids.map((_, i) => `?${i + 1}`).join(", ");
   const { results: variants } = await env.DB.prepare(
-    `SELECT v.id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy, v.is_active, v.book_id
-       FROM variants v LEFT JOIN event_prices ep ON ep.variant_id = v.id AND ep.event_id = ?${ids.length + 1}
+    `SELECT v.id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy, v.is_active, v.book_id, b.published_on
+       FROM variants v JOIN books b ON b.id = v.book_id
+       LEFT JOIN event_prices ep ON ep.variant_id = v.id AND ep.event_id = ?${ids.length + 1}
       WHERE v.id IN (${placeholders})`,
   )
     .bind(...ids, input.event_id)
@@ -74,6 +77,8 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
   for (const id of ids) {
     const v = byId.get(id);
     if (!v || !v.is_active) throw new PurchaseError(`品目 ${id} は扱っていません`, 404);
+    // 過去のイベントに、その後に出た本の購入を記録しない
+    if (!existedAt(v.published_on, event)) throw new PurchaseError(`品目 ${id} の本は、このイベントの時点ではまだ出ていません`);
     if (v.price_jpy === null) throw new PurchaseError(`品目 ${id} はこのイベントでは価格が未定です`);
   }
 

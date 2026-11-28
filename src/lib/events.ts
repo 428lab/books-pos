@@ -1,6 +1,7 @@
 /**
  * イベント(販売の場)と、イベントごとの価格。
  * 価格の既定は variants.price_jpy。event_prices に行があるイベントではそちらが勝つ(行が無ければ既定に従う)。
+ * イベントの時点でまだ出ていなかった本(発行日がイベントの最終日より後)は、そのイベントでは扱わない(existedAt)。
  * 管理画面 /admin/events から足したり直したりする。seed(data/books.yaml)のイベントも同じ表に入る。
  */
 import { newId } from "./id";
@@ -76,30 +77,30 @@ export type EventPriceTable = {
 };
 
 export type Prices = Record<Kind, number | null>;
-/** イベント一覧に添える、いちばん新しい本の価格(イベントごとの実効価格) */
-export type Headline = { book: { id: string; title: string } | null; defaults: Prices; by_event: Record<string, Prices> };
+/** イベント一覧に添える、そのイベントの時点でいちばん新しかった本と、その価格(イベントごとの実効価格) */
+export type Headline = { by_event: Record<string, { book: { id: string; title: string }; prices: Prices }> };
 
 export type EventInput = { id?: string | null; name: string; starts_on?: string | null; ends_on?: string | null; ticket_until?: string | null; copy_from?: string | null };
 export type PriceEntry = { book_id: string; kind: Kind; price_jpy: number | null };
 
 export async function headlinePrices(db: D1Database): Promise<Headline> {
-  const book = await db.prepare("SELECT id, title FROM books WHERE is_active = 1 ORDER BY sort DESC, id LIMIT 1").first<{ id: string; title: string }>();
-  const empty: Prices = { paper: null, ebook: null, set: null };
-  if (!book) return { book: null, defaults: empty, by_event: {} };
-  const [variants, events, overrides] = await Promise.all([
-    db.prepare("SELECT id, kind, price_jpy FROM variants WHERE book_id = ?1 AND is_active = 1").bind(book.id).all<{ id: string; kind: Kind; price_jpy: number | null }>(),
-    db.prepare("SELECT id FROM events").all<{ id: string }>(),
-    db
-      .prepare("SELECT ep.event_id, v.kind, ep.price_jpy FROM event_prices ep JOIN variants v ON v.id = ep.variant_id WHERE v.book_id = ?1")
-      .bind(book.id)
-      .all<{ event_id: string; kind: Kind; price_jpy: number }>(),
+  const [books, variants, events, overrides] = await Promise.all([
+    db.prepare("SELECT id, title, published_on FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<{ id: string; title: string; published_on: string | null }>(),
+    db.prepare("SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1").all<{ id: string; book_id: string; kind: Kind; price_jpy: number | null }>(),
+    db.prepare("SELECT id, starts_on, ends_on FROM events").all<{ id: string; starts_on: string | null; ends_on: string | null }>(),
+    db.prepare("SELECT event_id, variant_id, price_jpy FROM event_prices").all<{ event_id: string; variant_id: string; price_jpy: number }>(),
   ]);
-  const defaults: Prices = { ...empty };
-  for (const v of variants.results) defaults[v.kind] = v.price_jpy;
-  const by_event: Record<string, Prices> = {};
-  for (const e of events.results) by_event[e.id] = { ...defaults };
-  for (const o of overrides.results) if (by_event[o.event_id]) by_event[o.event_id]![o.kind] = o.price_jpy;
-  return { book, defaults, by_event };
+  const over = new Map(overrides.results.map((o) => [`${o.event_id}/${o.variant_id}`, o.price_jpy]));
+  const by_event: Headline["by_event"] = {};
+  for (const e of events.results) {
+    // そのイベントの時点で出ていた本のうち、いちばん新しいもの
+    const book = books.results.find((b) => existedAt(b.published_on, e));
+    if (!book) continue;
+    const prices: Prices = { paper: null, ebook: null, set: null };
+    for (const v of variants.results) if (v.book_id === book.id) prices[v.kind] = over.get(`${e.id}/${v.id}`) ?? v.price_jpy;
+    by_event[e.id] = { book: { id: book.id, title: book.title }, prices };
+  }
+  return { by_event };
 }
 
 /** 日本時間の今日(YYYY-MM-DD) */
@@ -109,6 +110,15 @@ export function todayJst(now = new Date()): string {
 
 export function isCurrent(e: { starts_on: string | null; ends_on: string | null }, today: string): boolean {
   return !!e.starts_on && !!e.ends_on && e.starts_on <= today && today <= e.ends_on;
+}
+
+/**
+ * そのイベントの時点で本が出ていたか。発行日がイベントの最終日(無ければ開始日)より後の本は、そのイベントでは扱わない
+ * (過去の技術書典のイベントに、後の回の本を並べないため)。発行日かイベントの日付が無ければ、扱う。
+ */
+export function existedAt(publishedOn: string | null | undefined, e: { starts_on: string | null; ends_on: string | null }): boolean {
+  const last = e.ends_on ?? e.starts_on;
+  return !publishedOn || !last || publishedOn <= last;
 }
 
 /** 'YYYY-MM-DD' の、日本時間でのその日の終わり(23:59:59)の unix 秒 */
@@ -249,13 +259,13 @@ async function requireEvent(db: D1Database, id: string, label = "イベント"):
   return e;
 }
 
-type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null };
+type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; published_on: string | null };
 type VariantRow = { id: string; book_id: string; kind: Kind; price_jpy: number | null; is_active: number };
 
 export async function priceTable(db: D1Database, eventId: string, today = todayJst()): Promise<EventPriceTable> {
   const event = await requireEvent(db, eventId);
   const [books, variants, overrides, others] = await Promise.all([
-    db.prepare("SELECT id, title, subtitle, event_label, cover_key FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
+    db.prepare("SELECT id, title, subtitle, event_label, cover_key, published_on FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db.prepare("SELECT id, book_id, kind, price_jpy, is_active FROM variants WHERE is_active = 1").all<VariantRow>(),
     db.prepare("SELECT variant_id, price_jpy FROM event_prices WHERE event_id = ?1").bind(eventId).all<{ variant_id: string; price_jpy: number }>(),
     db
@@ -271,7 +281,8 @@ export async function priceTable(db: D1Database, eventId: string, today = todayJ
   const over = new Map(overrides.results.map((o) => [o.variant_id, o.price_jpy]));
   return {
     event,
-    books: books.results.map((b) => ({
+    // このイベントの時点でまだ出ていなかった本は並べない
+    books: books.results.filter((b) => existedAt(b.published_on, event)).map((b) => ({
       id: b.id,
       title: b.title,
       subtitle: b.subtitle,
@@ -303,8 +314,9 @@ export async function setEventPrices(db: D1Database, eventId: string, entries: u
   const event = await requireEvent(db, eventId);
   if (!Array.isArray(entries)) throw new EventError("prices がありません");
   if (entries.length > 500) throw new EventError("一度に入れられるのは 500 件までです");
-  const { results: books } = await db.prepare("SELECT id FROM books WHERE is_active = 1").all<{ id: string }>();
+  const { results: books } = await db.prepare("SELECT id, published_on FROM books WHERE is_active = 1").all<{ id: string; published_on: string | null }>();
   const bookIds = new Set(books.map((b) => b.id));
+  const notYet = new Set(books.filter((b) => !existedAt(b.published_on, event)).map((b) => b.id));
   const { results: variants } = await db.prepare("SELECT id, book_id, kind, price_jpy, is_active FROM variants").all<VariantRow>();
   const byBookKind = new Map(variants.map((v) => [`${v.book_id}/${v.kind}`, v]));
 
@@ -321,6 +333,7 @@ export async function setEventPrices(db: D1Database, eventId: string, entries: u
     seen.add(key);
     const price = cleanPrice(e.price_jpy);
     const v = byBookKind.get(key);
+    if (price !== null && notYet.has(bookId)) throw new EventError(`本 ${bookId} は、このイベントの時点ではまだ出ていません`);
     if (price === null) {
       if (v) stmts.push(db.prepare("DELETE FROM event_prices WHERE event_id = ?1 AND variant_id = ?2").bind(event.id, v.id));
       continue;

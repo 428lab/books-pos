@@ -5,12 +5,49 @@
 #           tbf14〜19 の PDF と表紙は ~/Project/techbookfest-qr。
 # 品目は技術書典に合わせて「紙+電子(set)」と「電子(ebook)」の 2 種類(2026-11-28 に紙のみを廃止。紙+電子の価格は以前の紙の価格)。
 # prices に無い種類の品目は作らず、既にあれば無効化する(過去の購入記録のため行は消さない)。null は価格未定(POS で選べない)。0 は無償配布。
+# 標準価格は全巻 紙+電子 1,500 円 / 電子 1,000 円(2026-11-28 に Shino3 さんが決定)。回ごとに違う価格はイベントの prices に書く。
+# published_on(発行日)は、その本が初めて出た回の日付。イベントの最終日より後に出た本は、そのイベントのレジ・売上入力・価格表に並ばない。
 
+# イベントの日付は会場(オフライン)の開催日。技術書典の公式ページ https://techbookfest.org/event/tbfNN で確認した。
+# prices はそのイベントだけの価格の初期値({本の ID: {種類: 円}})。まだ無い組み合わせにだけ入れ、管理画面で直した値は上書きしない。
 events:
   - id: tbf21
     name: 技術書典21(2026-11-23 池袋)
     starts_on: 2026-11-23
     ends_on: 2026-11-23
+    # 既刊は当日のお品書きどおり 1,000 / 500(標準より安い)
+    prices:
+      tbf20: { set: 1000, ebook: 500 }
+      tbf19: { set: 1000, ebook: 500 }
+      tbf18: { set: 1000, ebook: 500 }
+  - id: tbf20
+    name: 技術書典20(2026-04-12 池袋)
+    starts_on: 2026-04-12
+    ends_on: 2026-04-12
+  - id: tbf19
+    name: 技術書典19(2025-11-16 池袋)
+    starts_on: 2025-11-16
+    ends_on: 2025-11-16
+  - id: tbf18
+    name: 技術書典18(2025-06-01 池袋)
+    starts_on: 2025-06-01
+    ends_on: 2025-06-01
+  - id: tbf17
+    name: 技術書典17(2024-11-03 池袋)
+    starts_on: 2024-11-03
+    ends_on: 2024-11-03
+  - id: tbf16
+    name: 技術書典16(2024-05-26 池袋)
+    starts_on: 2024-05-26
+    ends_on: 2024-05-26
+  - id: tbf15
+    name: 技術書典15(2023-11-12 池袋)
+    starts_on: 2023-11-12
+    ends_on: 2023-11-12
+  - id: tbf14
+    name: 技術書典14(2023-05-21 池袋)
+    starts_on: 2023-05-21
+    ends_on: 2023-05-21
   - id: other
     name: その他の販売
 
@@ -35,7 +72,7 @@ books:
     cover: covers/tbf20.png
     pdf: pdf/tbf20.pdf
     description: Nostr リレー strfry のインデクス戦略、Bluesky クライアントを作って考えた「意味を剥がす」、LLM にデスクトップアプリを作らせる話。技術寄りの 3 本。
-    prices: { set: 1000, ebook: 500 }
+    prices: { set: 1500, ebook: 1000 }
     sort: 20
 
   - id: tbf19
@@ -47,7 +84,7 @@ books:
     cover: covers/tbf19.png
     pdf: pdf/tbf19.pdf
     description: 応用編。NixOS と strfry で建てる Nostr リレー、Nostr イベントの DB 設計、AT Protocol を拡張した自作アプリ、分散型投稿ツール UniPoster、Concrnt 入門。
-    prices: { set: 1000, ebook: 500 }
+    prices: { set: 1500, ebook: 1000 }
     sort: 19
 
   - id: tbf18
@@ -59,7 +96,7 @@ books:
     cover: covers/tbf18.png
     pdf: pdf/tbf18.pdf
     description: Nostr・Bluesky・Concrnt のガイドブック。メタクソ化と分散型プラットフォーム、NIP-01 を読む、OpenSats 申請記、Nostrasia 2025 開催記など 16 本。
-    prices: { set: 1000, ebook: 500 }
+    prices: { set: 1500, ebook: 1000 }
     sort: 18
     detail:
       long_description: |-
@@ -223,9 +260,10 @@ books:
     subtitle: 未来を描け！分散SNS
     event_label: 技術書典17
     event_no: 17
+    published_on: 2024-11-03
     cover: covers/tbf17.jpg
     pdf: pdf/tbf17.pdf
-    prices: { set: null, ebook: null }
+    prices: { set: 1500, ebook: 1000 }
     sort: 17
     detail:
       long_description: |-
@@ -381,9 +419,10 @@ books:
     title: Hello Nostr, Yo Bluesky 2
     event_label: 技術書典16
     event_no: 16
+    published_on: 2024-05-26
     cover: covers/tbf16.jpg
     pdf: pdf/tbf16.pdf
-    prices: { set: null, ebook: null }
+    prices: { set: 1500, ebook: 1000 }
     sort: 16
     detail:
       long_description: |-
@@ -632,9 +671,10 @@ books:
     subtitle: 分散SNSの最前線
     event_label: 技術書典15
     event_no: 15
+    published_on: 2023-11-12
     cover: covers/tbf15.jpg
     pdf: pdf/tbf15.pdf
-    prices: { set: null, ebook: null }
+    prices: { set: 1500, ebook: 1000 }
     sort: 15
     detail:
       long_description: |-
@@ -798,9 +838,10 @@ books:
     subtitle: 先住民が教えるNostrの歩き方
     event_label: 技術書典14
     event_no: 14
+    published_on: 2023-05-21
     cover: covers/tbf14.jpg
     pdf: pdf/tbf14.pdf
-    prices: { set: null, ebook: null }
+    prices: { set: 1500, ebook: 1000 }
     sort: 14
     detail:
       long_description: |-

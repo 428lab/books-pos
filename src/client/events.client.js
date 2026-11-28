@@ -362,6 +362,8 @@
             name: n, starts_on: edStarts.value || null, ends_on: edEnds.value || null, ticket_until: edUntil.value || null,
           });
           var e = data.event;
+          // 日付が変わると、並ぶ本(その時点で出ていた本)も変わるので描き直す
+          if ((e.starts_on || '') !== orig.starts || (e.ends_on || '') !== orig.ends) { leaving = true; location.reload(); return; }
           $('#ev-name').textContent = e.name;
           $('#ev-date').textContent = dateRange(e.starts_on, e.ends_on) || '日付なし';
           $('#ev-now').hidden = !e.is_current;

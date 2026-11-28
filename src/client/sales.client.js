@@ -194,7 +194,10 @@
         inp.value = c.quantity ? String(c.quantity) : '';
       });
     });
-    if (missing || g.books.length * 3 !== inputs.length) { leaving = true; location.reload(); return; }
+    // 本が増えた・減ったときは描き直す(セルの数は本 × 売る種類の数。種類の数は決め打ちしない)
+    var cells = 0;
+    g.books.forEach(function (b) { cells += b.cells.length; });
+    if (missing || cells !== inputs.length) { leaving = true; location.reload(); return; }
     totals();
     var up = $('#updated');
     if (up) up.textContent = g.updated_at ? '最終更新 ' + dateTimeJa(g.updated_at) : 'この月はまだ入力がありません';

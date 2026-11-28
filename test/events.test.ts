@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import app from "../src/index";
-import { endOfDayJst, ticketExpiry } from "../src/lib/events";
+import { endOfDayJst, existedAt, ticketExpiry } from "../src/lib/events";
 import { seedCatalog } from "./helpers";
 
 beforeEach(async () => {
@@ -306,5 +306,80 @@ describe("画面 /admin/events", () => {
       expect(html).toMatch(/<a href="\/admin(\?event=ev1)?"[^>]*>レジ<\/a>/);
     }
     expect(pos).toMatch(/<a href="\/admin" aria-current="page">レジ<\/a>/);
+  });
+});
+
+describe("過去のイベントには、その時点で出ていた本だけを並べる", () => {
+  // ev1 は 2026-11-23。その前の回(2026-04-12)のイベントを足し、本に発行日を入れる
+  beforeEach(async () => {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE books SET published_on = '2026-11-23' WHERE id = 'tbf21'"),
+      env.DB.prepare("UPDATE books SET published_on = '2026-04-11' WHERE id = 'tbf20'"),
+      env.DB.prepare("INSERT INTO events (id, name, starts_on, ends_on) VALUES ('past', '前の回', '2026-04-12', '2026-04-12')"),
+      env.DB.prepare("INSERT INTO events (id, name) VALUES ('nodate', '日付なし')"),
+    ]);
+  });
+  const bookIds = async (id: string) => (await json<{ table: { books: { id: string }[] } }>(await api("GET", `/admin/api/events/${id}/prices`))).table.books.map((b) => b.id);
+
+  it("判定は「発行日がイベントの最終日(無ければ開始日)以前」。発行日かイベントの日付が無ければ扱う", () => {
+    expect(existedAt("2026-04-11", { starts_on: "2026-04-12", ends_on: "2026-04-12" })).toBe(true);
+    expect(existedAt("2026-04-12", { starts_on: "2026-04-12", ends_on: "2026-04-12" })).toBe(true);
+    expect(existedAt("2026-11-23", { starts_on: "2026-04-12", ends_on: "2026-04-12" })).toBe(false);
+    // 会期が複数日なら最終日まで
+    expect(existedAt("2026-04-20", { starts_on: "2026-04-11", ends_on: "2026-04-26" })).toBe(true);
+    expect(existedAt("2026-04-20", { starts_on: "2026-04-11", ends_on: null })).toBe(false);
+    expect(existedAt(null, { starts_on: "2026-04-12", ends_on: "2026-04-12" })).toBe(true);
+    expect(existedAt("2026-11-23", { starts_on: null, ends_on: null })).toBe(true);
+  });
+
+  it("価格表は、後の回の本を出さない。日付の無いイベントと後の回のイベントには全部出る", async () => {
+    expect(await bookIds("past")).toEqual(["tbf20"]);
+    expect(await bookIds("ev1")).toEqual(["tbf21", "tbf20"]);
+    expect(await bookIds("nodate")).toEqual(["tbf21", "tbf20"]);
+    const page = await (await app.request("/admin/events/past", { method: "GET" }, env)).text();
+    expect(page).toContain("More 分散型SNS");
+    expect(page).not.toContain("未来を掴め");
+    expect(page).toContain("最終日より後に出た本は並びません");
+  });
+
+  it("まだ出ていない本にはイベントの価格を入れられない(上書きを消すのは通す)", async () => {
+    const res = await api("PUT", "/admin/api/events/past/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 1200 }] });
+    expect(res.status).toBe(400);
+    expect((await json<{ error: string }>(res)).error).toContain("まだ出ていません");
+    expect((await api("PUT", "/admin/api/events/past/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: null }] })).status).toBe(200);
+    expect((await api("PUT", "/admin/api/events/past/prices", { prices: [{ book_id: "tbf20", kind: "ebook", price_jpy: 400 }] })).status).toBe(200);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM event_prices").first<{ n: number }>();
+    expect(n!.n).toBe(1);
+  });
+
+  it("売上入力にも後の回の本は出ず、数量も入れられない", async () => {
+    const g = await json<{ grid: { books: { id: string }[] } }>(await api("GET", "/admin/api/sales?event=past&month=2026-04"));
+    expect(g.grid.books.map((b) => b.id)).toEqual(["tbf20"]);
+    const bad = await api("PUT", "/admin/api/sales", { event_id: "past", month: "2026-04", entries: [{ book_id: "tbf21", kind: "set", quantity: 3 }] });
+    expect(bad.status).toBe(400);
+    expect((await api("PUT", "/admin/api/sales", { event_id: "past", month: "2026-04", entries: [{ book_id: "tbf20", kind: "ebook", quantity: 3 }] })).status).toBe(200);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM sales_entries").first<{ n: number }>();
+    expect(n!.n).toBe(1);
+  });
+
+  it("POS の商品一覧は発行日を返し、過去のイベントでは後の回の本の購入を記録しない", async () => {
+    const cat = await json<{ books: { id: string; published_on: string | null }[] }>(await api("GET", "/admin/api/catalog"));
+    expect(cat.books.map((b) => [b.id, b.published_on])).toEqual([["tbf21", "2026-11-23"], ["tbf20", "2026-04-11"]]);
+    const bad = await api("POST", "/admin/api/purchases", { event_id: "past", payment_method: "cash", items: [{ variant_id: "tbf21-set", quantity: 1 }] });
+    expect(bad.status).toBe(400);
+    expect((await json<{ error: string }>(bad)).error).toContain("まだ出ていません");
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases").first<{ n: number }>())!.n).toBe(0);
+    const ok = await api("POST", "/admin/api/purchases", { event_id: "past", payment_method: "cash", items: [{ variant_id: "tbf20-ebook", quantity: 1 }] });
+    expect(ok.status).toBe(201);
+  });
+
+  it("一覧の見出しの価格は、そのイベントの時点でいちばん新しかった本のもの", async () => {
+    const list = await (await app.request("/admin/events", { method: "GET" }, env)).text();
+    const card = (id: string) => list.slice(list.indexOf(`href="/admin/events/${id}"`)).split("</li>")[0]!;
+    expect(card("past")).toContain("More 分散型SNS");
+    expect(card("past")).toContain("電子 ¥500");
+    expect(card("past")).not.toContain("未来を掴め");
+    expect(card("ev1")).toContain("未来を掴め");
+    expect(card("nodate")).toContain("未来を掴め");
   });
 });

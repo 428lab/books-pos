@@ -19,7 +19,14 @@ type Kind = "paper" | "ebook" | "set";
 // 売る種類は set(紙+電子)と ebook(電子)。paper は過去の記録のために受け付けるだけ
 const KINDS: readonly Kind[] = ["set", "ebook", "paper"];
 
-type EventYaml = { id: string; name: string; starts_on?: string | null; ends_on?: string | null };
+type EventYaml = {
+  id: string;
+  name: string;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  /** このイベントだけの価格の初期値。{本の ID: {種類: 円}}。管理画面(/admin/events)で直した値は上書きしない */
+  prices?: Record<string, Partial<Record<Kind, number>>>;
+};
 type BookYaml = {
   id: string;
   slug?: string;
@@ -97,12 +104,25 @@ function validate(data: Data): void {
       if (price !== null && (!Number.isInteger(price) || (price as number) < 0)) fail(`本 ${b.id} の ${kind} の価格が不正: ${price}`);
     }
   }
+  const books = new Map(data.books.map((b) => [b.id, b]));
+  for (const e of data.events) {
+    for (const [bookId, prices] of Object.entries(e.prices ?? {})) {
+      const b = books.get(bookId);
+      if (!b) fail(`イベント ${e.id} の prices に知らない本があります: ${bookId}`);
+      const last = e.ends_on ?? e.starts_on;
+      if (b.published_on && last && String(b.published_on) > String(last)) fail(`イベント ${e.id} の時点では本 ${bookId} はまだ出ていません(価格を書けません)`);
+      for (const [kind, price] of Object.entries(prices ?? {})) {
+        if (!(kind in (b.prices ?? {}))) fail(`イベント ${e.id} の ${bookId} に、品目の無い種類があります: ${kind}`);
+        if (!Number.isInteger(price) || (price as number) < 0) fail(`イベント ${e.id} の ${bookId} ${kind} の価格が不正: ${price}`);
+      }
+    }
+  }
 }
 
 function toSql(data: Data): string {
   const out: string[] = [
     "-- このファイルは scripts/seed.ts が data/books.yaml から生成する。直接編集せず、YAML を直して `node scripts/seed.ts --write`。",
-    "-- 何度流しても同じ結果になる(ON CONFLICT で上書き)。",
+    "-- 何度流しても同じ結果になる(ON CONFLICT で上書き)。イベントごとの価格だけは初期値で、既にある行は触らない。",
     "",
     "INSERT INTO events (id, name, starts_on, ends_on) VALUES",
     data.events.map((e) => `  (${q(e.id)}, ${q(e.name)}, ${q(e.starts_on ?? null)}, ${q(e.ends_on ?? null)})`).join(",\n"),
@@ -146,6 +166,21 @@ function toSql(data: Data): string {
     out.push(`UPDATE variants SET is_active = 0 WHERE book_id = ${q(b.id)}${kinds.length ? ` AND kind NOT IN (${kinds.map(q).join(", ")})` : ""};`);
   }
   out.push("");
+  const eventPrices: string[] = [];
+  for (const e of data.events) {
+    for (const [bookId, prices] of Object.entries(e.prices ?? {})) {
+      for (const kind of KINDS) if (prices[kind] !== undefined) eventPrices.push(`  (${q(e.id)}, ${q(`${bookId}-${kind}`)}, ${q(prices[kind])})`);
+    }
+  }
+  if (eventPrices.length) {
+    out.push(
+      "-- イベントごとの価格の初期値。管理画面(/admin/events)で直せるので、既にある行は上書きしない",
+      "INSERT INTO event_prices (event_id, variant_id, price_jpy) VALUES",
+      eventPrices.join(",\n"),
+      "ON CONFLICT(event_id, variant_id) DO NOTHING;",
+      "",
+    );
+  }
   return out.join("\n");
 }
 
