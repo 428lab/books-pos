@@ -24,6 +24,8 @@ body{padding-bottom:150px}
 .pricenote>*+*::before{content:"·";margin-right:6px;color:var(--line)}
 .pricenote b{color:var(--fg);font-weight:600}
 .pricenote a{font-weight:600}
+/* 券の期限を過ぎたイベント(電子版を含む購入は確定できない)。pos.client.js が .warn を付け外しする */
+.pricenote .warn{color:var(--danger);font-weight:600}
 /* 商品: 本ごとの行。1 つのパネルに罫線で区切って並べる */
 .grid{max-width:var(--adm-max);margin:8px auto 0;padding:0 var(--gut)}
 .grid-in{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
@@ -109,7 +111,7 @@ ${adminTabs("pos", {
   <button id="queue-btn" type="button" class="badge-btn quiet">履歴</button>
 </div>`,
 })}
-<p class="pricenote" id="pricenote" hidden><span>価格は <b id="pn-event"></b> のもの</span><span id="pn-diff"></span><a id="pn-link" href="/admin/events">価格を直す</a></p>
+<p class="pricenote" id="pricenote" hidden><span>価格は <b id="pn-event"></b> のもの</span><span id="pn-diff"></span><span id="pn-ticket" hidden></span><a id="pn-link" href="/admin/events">価格を直す</a></p>
 <main id="grid" class="grid"><p class="empty">読み込み中…</p></main>
 <footer class="bar">
   <div class="bar-in">

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import app from "../src/index";
+import { endOfDayJst, ticketExpiry } from "../src/lib/events";
 import { seedCatalog } from "./helpers";
 
 beforeEach(async () => {
@@ -14,7 +15,18 @@ async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-type Ev = { id: string; name: string; starts_on: string | null; ends_on: string | null; overrides: number; purchases: number; has_purchases: boolean; is_current: boolean };
+type Ev = {
+  id: string;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  ticket_until: string | null;
+  ticket_expired: boolean;
+  overrides: number;
+  purchases: number;
+  has_purchases: boolean;
+  is_current: boolean;
+};
 type Cell = { kind: string; variant_id: string | null; default_price_jpy: number | null; price_jpy: number | null; effective_price_jpy: number | null };
 type Table = { event: Ev; books: { id: string; cells: Cell[] }[]; other_events: { id: string; name: string }[] };
 
@@ -33,19 +45,28 @@ describe("イベントの管理 /admin/api/events", () => {
     const data = await json<{ events: Ev[]; today: string }>(res);
     expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(data.events).toHaveLength(1);
-    expect(data.events[0]).toMatchObject({ id: "ev1", name: "テストイベント", overrides: 0, purchases: 0, has_purchases: false });
+    expect(data.events[0]).toMatchObject({ id: "ev1", name: "テストイベント", overrides: 0, purchases: 0, has_purchases: false, ticket_until: null, ticket_expired: false });
   });
 
-  it("追加できる。ID を省略すると ev- で始まる ID が付く", async () => {
-    const a = await api("POST", "/admin/api/events", { id: "tbf22", name: " 技術書典22 ", starts_on: "2027-05-30", ends_on: "2027-05-30" });
+  it("追加できる。ID を省略すると ev- で始まる ID が付く。券の期限も入れられる", async () => {
+    const a = await api("POST", "/admin/api/events", { id: "tbf22", name: " 技術書典22 ", starts_on: "2027-05-30", ends_on: "2027-05-30", ticket_until: "2099-12-31" });
     expect(a.status).toBe(201);
-    expect((await json<{ event: Ev }>(a)).event).toMatchObject({ id: "tbf22", name: "技術書典22", starts_on: "2027-05-30", ends_on: "2027-05-30", is_current: false });
+    expect((await json<{ event: Ev }>(a)).event).toMatchObject({
+      id: "tbf22",
+      name: "技術書典22",
+      starts_on: "2027-05-30",
+      ends_on: "2027-05-30",
+      ticket_until: "2099-12-31",
+      ticket_expired: false,
+      is_current: false,
+    });
 
     const b = await api("POST", "/admin/api/events", { name: "委託販売" });
     expect(b.status).toBe(201);
     const ev = (await json<{ event: Ev }>(b)).event;
     expect(ev.id).toMatch(/^ev-[a-z2-9]{6}$/);
     expect(ev.starts_on).toBeNull();
+    expect(ev.ticket_until).toBeNull();
 
     // 一覧は開催日の新しい順、日付の無いものは後ろ
     const list = (await json<{ events: Ev[] }>(await api("GET", "/admin/api/events"))).events.map((e) => e.id);
@@ -57,6 +78,12 @@ describe("イベントの管理 /admin/api/events", () => {
     expect((await api("POST", "/admin/api/events", { id: "Bad ID", name: "x" })).status).toBe(400);
     expect((await api("POST", "/admin/api/events", { name: "x", starts_on: "2027/01/01" })).status).toBe(400);
     expect((await api("POST", "/admin/api/events", { name: "x", starts_on: "2027-02-01", ends_on: "2027-01-01" })).status).toBe(400);
+    expect((await api("POST", "/admin/api/events", { name: "x", ticket_until: "2027/12/31" })).status).toBe(400);
+    // 券の期限は開催日(終了日、無ければ開始日)より前にできない
+    const early = await api("POST", "/admin/api/events", { name: "x", starts_on: "2027-05-29", ends_on: "2027-05-30", ticket_until: "2027-05-29" });
+    expect(early.status).toBe(400);
+    expect((await json<{ error: string }>(early)).error).toContain("券の期限");
+    expect((await api("POST", "/admin/api/events", { name: "x", starts_on: "2027-05-30", ticket_until: "2027-05-29" })).status).toBe(400);
     expect((await api("POST", "/admin/api/events", { name: "x", copy_from: "nope" })).status).toBe(404);
     const dup = await api("POST", "/admin/api/events", { id: "ev1", name: "x" });
     expect(dup.status).toBe(409);
@@ -68,6 +95,43 @@ describe("イベントの管理 /admin/api/events", () => {
     expect(res.status).toBe(200);
     expect((await json<{ event: Ev }>(res)).event).toMatchObject({ name: "直した名前", starts_on: "2026-11-23", ends_on: "2026-11-24" });
     expect((await api("PATCH", "/admin/api/events/nope", { name: "x" })).status).toBe(404);
+  });
+
+  it("券の期限を入れたり消したりできる。過ぎた日付は ticket_expired になり、画面にも赤く出る", async () => {
+    // 終了日(2026-11-23)以降で、もう過ぎている日付
+    const set = await api("PATCH", "/admin/api/events/ev1", { ticket_until: "2026-11-25" });
+    expect(set.status).toBe(200);
+    expect((await json<{ event: Ev }>(set)).event).toMatchObject({ ticket_until: "2026-11-25", ticket_expired: true });
+    const page = await (await app.request("/admin/events/ev1", { method: "GET" }, env)).text();
+    expect(page).toContain("券の期限 2026/11/25(水) を過ぎています");
+    expect(page).toMatch(/id="ed-until"[^>]*value="2026-11-25"/);
+    const list = await (await app.request("/admin/events", { method: "GET" }, env)).text();
+    expect(list).toContain("券の期限切れ");
+
+    // 開催日より前には直せない。名前だけの変更では期限は保たれる
+    expect((await api("PATCH", "/admin/api/events/ev1", { ticket_until: "2026-11-22" })).status).toBe(400);
+    expect((await json<{ event: Ev }>(await api("PATCH", "/admin/api/events/ev1", { name: "名前だけ" }))).event.ticket_until).toBe("2026-11-25");
+
+    // 先の日付にすると期限切れでなくなる。null で消すと通常(購入から N 日)に戻る
+    const future = await json<{ event: Ev }>(await api("PATCH", "/admin/api/events/ev1", { ticket_until: "2099-12-31" }));
+    expect(future.event).toMatchObject({ ticket_until: "2099-12-31", ticket_expired: false });
+    expect(await (await app.request("/admin/events/ev1", { method: "GET" }, env)).text()).toContain("券は 2099/12/31(木) まで");
+    const cleared = await json<{ event: Ev }>(await api("PATCH", "/admin/api/events/ev1", { ticket_until: null }));
+    expect(cleared.event).toMatchObject({ ticket_until: null, ticket_expired: false });
+    expect(await (await app.request("/admin/events/ev1", { method: "GET" }, env)).text()).toContain("券は購入から 365 日");
+
+    // POS の商品一覧にも載る(POS が「券は○日まで」を出す)
+    await api("PATCH", "/admin/api/events/ev1", { ticket_until: "2099-12-31" });
+    const cat = await json<{ events: { id: string; ticket_until: string | null }[] }>(await api("GET", "/admin/api/catalog"));
+    expect(cat.events.find((e) => e.id === "ev1")!.ticket_until).toBe("2099-12-31");
+  });
+
+  it("券の期限の計算は日本時間のその日の終わり", () => {
+    // 2026-11-28 23:59:59 JST = 2026-11-28 14:59:59 UTC
+    expect(endOfDayJst("2026-11-28")).toBe(Date.UTC(2026, 10, 28, 14, 59, 59) / 1000);
+    const now = 1_700_000_000;
+    expect(ticketExpiry({ ticket_until: null }, now, 365 * 86400)).toBe(now + 365 * 86400);
+    expect(ticketExpiry({ ticket_until: "2026-11-28" }, now, 365 * 86400)).toBe(endOfDayJst("2026-11-28"));
   });
 
   it("購入の記録があるイベントは消せない。無ければ価格ごと消える", async () => {

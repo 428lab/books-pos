@@ -48,6 +48,26 @@ describe("POST /admin/api/purchases", () => {
     expect(row!.exp - row!.created_at).toBe(365 * 86400);
   });
 
+  it("イベントに券の期限があれば、券はその日(日本時間)の終わりまで。期限を過ぎたイベントでは購入を断る", async () => {
+    await env.DB.prepare("UPDATE events SET ticket_until = '2099-12-31' WHERE id = 'ev1'").run();
+    const res = await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-ebook", quantity: 1 }] });
+    expect(res.status).toBe(201);
+    const data = (await res.json()) as Created;
+    const want = Math.floor(Date.parse("2099-12-31T23:59:59+09:00") / 1000);
+    expect(data.ticket!.exp).toBe(want);
+    expect(data.ticket!.url).toContain(`exp=${want}`);
+    const row = await env.DB.prepare("SELECT exp FROM tokens WHERE id = ?1").bind(data.ticket!.token).first<{ exp: number }>();
+    expect(row!.exp).toBe(want);
+
+    // 期限を過ぎたイベント(どの品目も電子版を含むので券が要る)。購入も券も記録しない
+    await env.DB.prepare("UPDATE events SET ticket_until = '2026-11-25' WHERE id = 'ev1'").run();
+    const late = await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-set", quantity: 1 }], client_id: "late-1" });
+    expect(late.status).toBe(400);
+    expect(((await late.json()) as { error: string }).error).toContain("券の期限(2026/11/25)を過ぎています");
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE client_id = 'late-1'").first<{ n: number }>();
+    expect(n!.n).toBe(0);
+  });
+
   it("無効にした品目(紙のみ)は買えない", async () => {
     const res = await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-paper", quantity: 1 }] });
     expect(res.status).toBe(404);

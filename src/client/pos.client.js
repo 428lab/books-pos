@@ -17,6 +17,10 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function yen(n) { return '¥' + Number(n).toLocaleString('ja-JP'); }
   function timeJa(ms) { return new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+  /** 2026-12-31 → 2026/12/31 */
+  function dayJa(d) { return d.replace(/-/g, '/'); }
+  /** 日本時間の今日(YYYY-MM-DD)。券の期限を過ぎているかの判定に使う */
+  function todayJst() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }); }
   function toast(msg) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2600);
@@ -100,6 +104,16 @@
     $('#pn-event').textContent = ev.name;
     var n = eventDiffCount();
     $('#pn-diff').textContent = n ? '通常と違う価格 ' + n + ' 件' : 'すべて通常価格';
+    // 券の期限(イベントに入れてあるときだけ)。過ぎていればサーバーが購入を断るので、先に赤で知らせる
+    var pt = $('#pn-ticket');
+    if (ev.ticket_until) {
+      var past = ev.ticket_until < todayJst();
+      pt.textContent = past ? '券の期限 ' + dayJa(ev.ticket_until) + ' を過ぎています' : '券は ' + dayJa(ev.ticket_until) + ' まで';
+      pt.className = past ? 'warn' : '';
+      pt.hidden = false;
+    } else {
+      pt.hidden = true;
+    }
     $('#pn-link').href = href;
     note.hidden = false;
   }
@@ -203,6 +217,12 @@
   /** 決済手段のボタンから呼ぶ。その手段で即確定する */
   async function confirmPurchase(method) {
     if (state.busy || count() === 0) return;
+    // 券の期限を過ぎたイベントはサーバーが断る。オフラインだと未送信に溜まって後で失敗するだけなので、送る前に止める
+    var ev = (state.catalog ? state.catalog.events : []).filter(function (e) { return e.id === state.eventId; })[0];
+    if (ev && ev.ticket_until && ev.ticket_until < todayJst()) {
+      toast('このイベントの券の期限(' + dayJa(ev.ticket_until) + ')を過ぎています。「イベントと価格」で期限を直してください');
+      return;
+    }
     if (method && PAY[method]) state.payment = method;
     state.busy = true; renderBar();
     var items = []; state.cart.forEach(function (q, id) { items.push({ variant_id: id, quantity: q }); });

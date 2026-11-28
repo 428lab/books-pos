@@ -1,7 +1,7 @@
 /* イベントと価格の管理画面のクライアント。/admin/events.js として配信される。
  * 初期表示はサーバー(src/views/events.ts)が描き切っている。ここは操作だけを足す。
  * - 一覧(data-page="events"): イベントの追加 → /admin/events/<id> へ
- * - 価格表(data-page="prices"): 価格の保存(変更のあるセルだけ PUT)、通常価格に戻す、別イベントからコピー、名前と日付の編集、削除
+ * - 価格表(data-page="prices"): 価格の保存(変更のあるセルだけ PUT)、通常価格に戻す、別イベントからコピー、名前・日付・券の期限の編集、削除
  * id・class・data-* は views/events.ts と揃えてある。セルの文言(hintText)も views 側と同じにしておく
  */
 (function () {
@@ -36,6 +36,17 @@
     if (s && (!e || e === s)) return e ? fmtDate(s) : fmtDate(s) + ' 〜';
     if (!s) return '〜 ' + fmtDate(e);
     return fmtDate(s) + ' 〜 ' + fmtDate(e, e.slice(0, 4) !== s.slice(0, 4));
+  }
+  /** 券の期限の 1 行。views/events.ts の ticketLine と同じ文言 */
+  function ticketLine(e, ttlDays) {
+    if (!e.ticket_until) return { text: '券は購入から ' + ttlDays + ' 日', bad: false };
+    if (e.ticket_expired) return { text: '券の期限 ' + fmtDate(e.ticket_until) + ' を過ぎています', bad: true };
+    return { text: '券は ' + fmtDate(e.ticket_until) + ' まで', bad: false };
+  }
+  /** 券の期限は開催日(終了日、無ければ開始日)以降。サーバーと同じ確認を先にして、欄の近くで知らせる */
+  function untilBeforeEvent(starts, ends, until) {
+    var last = ends || starts;
+    return !!(until && last && until < last);
   }
 
   /** JSON API を呼ぶ。失敗は Error(message は画面に出せる日本語)で投げる */
@@ -78,7 +89,7 @@
     if (!form) return;
     var err = $('#ne-err');
     var btn = $('#ne-submit');
-    var name = $('#ne-name'), starts = $('#ne-starts'), ends = $('#ne-ends'), id = $('#ne-id'), copy = $('#ne-copy');
+    var name = $('#ne-name'), starts = $('#ne-starts'), ends = $('#ne-ends'), until = $('#ne-until'), id = $('#ne-id'), copy = $('#ne-copy');
 
     // 見出し行の「イベントを追加」: フォームまで送って名前の欄にカーソルを置く
     var jump = $('#ne-jump');
@@ -88,7 +99,7 @@
       name.focus({ preventScroll: true });
     });
 
-    [name, starts, ends, id].forEach(function (el) { el.addEventListener('input', function () { el.removeAttribute('aria-invalid'); showErr(err, ''); }); });
+    [name, starts, ends, until, id].forEach(function (el) { el.addEventListener('input', function () { el.removeAttribute('aria-invalid'); showErr(err, ''); }); });
 
     function fail(el, msg) {
       showErr(err, msg);
@@ -106,6 +117,7 @@
       var i = id.value.trim();
       if (!n) return fail(name, '名前を入れてください');
       if (starts.value && ends.value && starts.value > ends.value) return fail(ends, '終了日が開始日より前です');
+      if (untilBeforeEvent(starts.value, ends.value, until.value)) return fail(until, '券の期限が開催日より前です');
       if (i && !/^[a-z0-9][a-z0-9-]{0,40}$/.test(i)) return fail(id, 'ID は小文字の英数字とハイフン(41 文字まで)にしてください');
       showErr(err, '');
       busy(btn, true, '追加しています…');
@@ -115,13 +127,14 @@
           name: n,
           starts_on: starts.value || null,
           ends_on: ends.value || null,
+          ticket_until: until.value || null,
           copy_from: copy.value || undefined,
         });
         location.href = '/admin/events/' + encodeURIComponent(data.event.id);
       } catch (e) {
         busy(btn, false);
         var msg = e.message;
-        fail(/ID/.test(msg) ? id : /終了日/.test(msg) ? ends : /開始日/.test(msg) ? starts : /名前/.test(msg) ? name : null, msg);
+        fail(/ID/.test(msg) ? id : /券の期限/.test(msg) ? until : /終了日/.test(msg) ? ends : /開始日/.test(msg) ? starts : /名前/.test(msg) ? name : null, msg);
         toast(msg);
       }
     });
@@ -252,8 +265,10 @@
         });
       });
       $('#ev-overrides').textContent = String(t.event.overrides);
-      // 本が増えた・減ったときは描き直したほうが早い
-      if (missing || t.books.length * 3 !== inputs.length) { leaving = true; location.reload(); }
+      // 本が増えた・減ったときは描き直したほうが早い(セルの数は本 × 売る種類の数。種類の数は決め打ちしない)
+      var cells = 0;
+      t.books.forEach(function (b) { cells += b.cells.length; });
+      if (missing || cells !== inputs.length) { leaving = true; location.reload(); }
     }
 
     async function save() {
@@ -322,15 +337,16 @@
       });
     }
 
-    // ---------- 名前と日付の編集 ----------
+    // ---------- 名前・日付・券の期限の編集 ----------
     var edForm = $('#edit-form');
     if (edForm) {
-      var edName = $('#ed-name'), edStarts = $('#ed-starts'), edEnds = $('#ed-ends'), edErr = $('#ed-err'), edBtn = $('#ed-submit');
+      var edName = $('#ed-name'), edStarts = $('#ed-starts'), edEnds = $('#ed-ends'), edUntil = $('#ed-until'), edErr = $('#ed-err'), edBtn = $('#ed-submit');
       var details = $('#edit-event');
-      var orig = { name: edName.value, starts: edStarts.value, ends: edEnds.value };
-      [edName, edStarts, edEnds].forEach(function (el) { el.addEventListener('input', function () { el.removeAttribute('aria-invalid'); showErr(edErr, ''); }); });
+      var ttlDays = Number(root.getAttribute('data-ttl-days')) || 365;
+      var orig = { name: edName.value, starts: edStarts.value, ends: edEnds.value, until: edUntil.value };
+      [edName, edStarts, edEnds, edUntil].forEach(function (el) { el.addEventListener('input', function () { el.removeAttribute('aria-invalid'); showErr(edErr, ''); }); });
       $('#ed-cancel').addEventListener('click', function () {
-        edName.value = orig.name; edStarts.value = orig.starts; edEnds.value = orig.ends;
+        edName.value = orig.name; edStarts.value = orig.starts; edEnds.value = orig.ends; edUntil.value = orig.until;
         showErr(edErr, ''); details.open = false; $('summary', details).focus();
       });
       edForm.addEventListener('submit', async function (ev) {
@@ -339,19 +355,26 @@
         var n = edName.value.trim();
         if (!n) { showErr(edErr, '名前を入れてください'); edName.setAttribute('aria-invalid', 'true'); edName.focus(); return; }
         if (edStarts.value && edEnds.value && edStarts.value > edEnds.value) { showErr(edErr, '終了日が開始日より前です'); edEnds.setAttribute('aria-invalid', 'true'); edEnds.focus(); return; }
+        if (untilBeforeEvent(edStarts.value, edEnds.value, edUntil.value)) { showErr(edErr, '券の期限が開催日より前です'); edUntil.setAttribute('aria-invalid', 'true'); edUntil.focus(); return; }
         busy(edBtn, true, '保存中…');
         try {
-          var data = await api('PATCH', '/admin/api/events/' + encodeURIComponent(eventId), { name: n, starts_on: edStarts.value || null, ends_on: edEnds.value || null });
+          var data = await api('PATCH', '/admin/api/events/' + encodeURIComponent(eventId), {
+            name: n, starts_on: edStarts.value || null, ends_on: edEnds.value || null, ticket_until: edUntil.value || null,
+          });
           var e = data.event;
           $('#ev-name').textContent = e.name;
           $('#ev-date').textContent = dateRange(e.starts_on, e.ends_on) || '日付なし';
           $('#ev-now').hidden = !e.is_current;
+          var tl = ticketLine(e, ttlDays);
+          var tlEl = $('#ev-ticket');
+          tlEl.textContent = tl.text;
+          tlEl.classList.toggle('bad', tl.bad);
           document.title = e.name + ' の価格 | 428lab books';
-          edName.value = e.name; edStarts.value = e.starts_on || ''; edEnds.value = e.ends_on || '';
-          orig = { name: edName.value, starts: edStarts.value, ends: edEnds.value };
+          edName.value = e.name; edStarts.value = e.starts_on || ''; edEnds.value = e.ends_on || ''; edUntil.value = e.ticket_until || '';
+          orig = { name: edName.value, starts: edStarts.value, ends: edEnds.value, until: edUntil.value };
           showErr(edErr, '');
           details.open = false;
-          toast('名前と日付を保存しました');
+          toast('保存しました');
         } catch (err) {
           showErr(edErr, err.message);
           toast(err.message);
