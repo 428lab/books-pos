@@ -14,7 +14,7 @@
 | 項目 | 決定 |
 |---|---|
 | 基盤 | Cloudflare Workers(Hono, TypeScript)+ D1 + R2。メール送信は Resend |
-| 公開ホスト | `books.428lab.net`(2026-11-28 に接続。`wrangler.jsonc` の `routes`)。`books.shino3.workers.dev` は動作確認用と発行済みの券の宛先として残す |
+| 公開ホスト | `books.428lab.net`(2026-11-28 に Worker の Custom Domain として接続)。`books.shino3.workers.dev` は動作確認用と発行済みの券の宛先として残す |
 | 購入者の紐づけ | 第 1 段階は券と期限のみ。URL は最初から購入 ID ベースにし、第 2 段階でメール紐づけ(claim)を足す |
 | 券の期限 | 購入から 365 日。再発行で延長できる |
 | オフライン | オンライン前提。POS の購入記録だけはオフラインでも溜められる PWA にする。QR 発行には通信が要る |
@@ -98,7 +98,7 @@ Access を設定し終える前にデプロイすると POS が誰でも開け�
 - 購入の記録者(`purchases.created_by`)は検証済みの JWT のメールアドレス。クライアントが送ってくる `Cf-Access-Authenticated-User-Email` ヘッダは信じない。
 - 公開鍵は 1 時間使い回し、知らない `kid` が来たら 60 秒以上空けて取り直す。取れないときは 503 で通さない。
 - ローカルは `.dev.vars` の `ADMIN_AUTH_DISABLED=1` で確認を外す。効くのは localhost と LAN の IP(10/8、172.16/12、192.168/16)で開いたときだけで、本番のホスト名では値が入っていても開かない。
-- 公開ホストは `books.428lab.net`(`routes`。旧サイト向きの CNAME が残っているので Custom Domain ではなくルート)。`workers_dev: true` も残し、`preview_urls: false`(版ごとのプレビュー URL は出さない)。
+- 公開ホストは `books.428lab.net`(`routes` の `custom_domain: true`。DNS と証明書は Cloudflare 管理)。`workers_dev: true` も残し、`preview_urls: false`(版ごとのプレビュー URL は出さない)。
 - Access 側の設定(Zero Trust のチーム作成、`/admin` を対象にしたアプリ、許可するメールアドレス)は Shino3 さんがダッシュボードで行う。手順は README の「管理画面を開く」。
 
 ## 購入者ページ

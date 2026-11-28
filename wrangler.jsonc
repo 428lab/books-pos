@@ -5,11 +5,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-19",
   "observability": { "enabled": true },
-  // 公開は独自ドメイン books.428lab.net(2026-11-28 に 428lab.net の DNS が Cloudflare に戻ったので接続)。
-  // 旧サイト(Pages)向きの CNAME が残っていて Custom Domain にできないので、既存レコードの上に乗るルートで繋いでいる。
-  // CNAME を消したら { "pattern": "books.428lab.net", "custom_domain": true } に替える。
+  // 公開は独自ドメイン books.428lab.net(Custom Domain。DNS レコードと証明書は Cloudflare が管理する)。
+  // 2026-11-28 に 428lab.net の DNS が Cloudflare に戻ったので接続。旧サイト(Pages)向きの CNAME はダッシュボードで消した。
   // workers.dev は動作確認用と、発行済みの券(見本誌、12/31 まで)の宛先として残す。版ごとのプレビュー URL は出さない
-  "routes": [{ "pattern": "books.428lab.net/*", "zone_name": "428lab.net" }],
+  "routes": [{ "pattern": "books.428lab.net", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false,
   // クライアント JS(POS と Service Worker)は文字列として取り込み、ルートから配信する

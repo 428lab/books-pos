@@ -106,14 +106,16 @@ npx wrangler deploy                                    # デプロイ
 
 ### 独自ドメイン(books.428lab.net)
 
-2026-11-28 に 428lab.net の DNS が Cloudflare に戻ったので、`wrangler.jsonc` の `routes` で `books.428lab.net/*` を Worker に向けた(`npx wrangler deploy` で反映)。旧サイト(Pages プロジェクト `books`、`books-c8x.pages.dev`)からは独自ドメインを外してある。旧サイト向きの CNAME レコードは残っていて、ルートはその上に乗っている。
+2026-11-28 に 428lab.net の DNS が Cloudflare に戻ったので、`wrangler.jsonc` の `routes` に `{ "pattern": "books.428lab.net", "custom_domain": true }` を入れて Worker の Custom Domain にした(`npx wrangler deploy` で反映。DNS レコードと証明書は Cloudflare が管理する)。旧サイト(Pages プロジェクト `books`、`books-c8x.pages.dev`)からは独自ドメインを外し、旧サイト向きの CNAME はダッシュボードで消した(既存の CNAME があると Custom Domain の API が `code: 100117` で弾くため)。
 
-- Custom Domain(`custom_domain: true`)にすると DNS レコードを Cloudflare が管理してくれるが、既存の CNAME があると API が弾く(`code: 100117`)。ダッシュボードの DNS で `books` の CNAME を消したら、`routes` を `{ "pattern": "books.428lab.net", "custom_domain": true }` に替えて deploy する
 - `books.shino3.workers.dev` は動作確認用と、発行済みの券の宛先として残す。署名は URL のホストに依らないので、どちらのホストで開いても同じ券が通る
+- 別のホスト名に移すときも同じ手順: 先にそのホスト名の DNS レコードを消し、`routes` を書き換えて deploy する
 
 ### 管理画面を開く(Cloudflare Access)
 
-`/admin` は、Access の設定値が入るまで誰にも開かない(403)。開くには:
+**POS の入口**: <https://books.428lab.net/admin>(確認用: <https://books.shino3.workers.dev/admin>)。開くと Access のログイン画面(`shino3.cloudflareaccess.com`)に飛ぶので、許可されているメールアドレスを入れ、届いた 6 桁のコードを入力すると POS に戻る。ログインは 1 か月もつ。チームの App Launcher <https://shino3.cloudflareaccess.com/> からも「books POS」を開ける。スマホでは、ログインしたあとに「ホーム画面に追加」すると PWA(オフラインで購入を溜められる)として使える。
+
+**初期設定**: `/admin` は、Access の設定値が入るまで誰にも開かない(403)。開くには:
 
 1. Cloudflare のダッシュボード → Zero Trust。初めてならチーム名を決めて無料プランで始める(チームのドメインは `<チーム名>.cloudflareaccess.com`)
 2. Access → Applications → Add an application → Self-hosted。Application domain は Worker のホスト名(`books.428lab.net`。確認用の `books.<サブドメイン>.workers.dev` も足す)、Path は `admin`
@@ -121,7 +123,7 @@ npx wrangler deploy                                    # デプロイ
 4. 作ったアプリの Overview にある **Application Audience (AUD) Tag** を控える
 5. `wrangler.jsonc` の vars に `ACCESS_TEAM_DOMAIN`(チームのドメイン)と `ACCESS_AUD`(AUD タグ)を入れて `npx wrangler deploy`
 
-独自ドメインの宛先 `books.428lab.net/admin` は、ゾーンがまだ Cloudflare に届いていない 2026-11-27 に足した。ゾーンが戻った 11-28 の時点では、このホストの `/admin` は Access のログインに飛ばず Worker の 403 で閉じていた(workers.dev は飛ぶ)。Zero Trust でアプリ「books POS」を開き、宛先を確認して保存し直す。AUD が変わる場合は `ACCESS_AUD` も更新する。
+宛先は `books.428lab.net/admin` と `books.shino3.workers.dev/admin` の 2 件。どちらも「サブドメイン / ドメイン / パス」の書式で入れる。自由入力(カスタム入力)でホスト名を書くと、そのゾーンが Cloudflare で有効になっていない間は Access が効かず、Worker 側の 403 で閉じたままになる(2026-11-28 に経験。書式入力に直して保存したら効いた)。ホスト名を足しても AUD は変わらないが、別アプリにした場合は `ACCESS_AUD` を更新する。
 
 ### コマンドで券を発行する
 
