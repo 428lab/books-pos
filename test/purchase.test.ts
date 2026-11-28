@@ -19,21 +19,21 @@ type Created = {
 };
 
 describe("POST /admin/api/purchases", () => {
-  it("電子版を含む購入は券を作り、その URL で購入者ページが開く", async () => {
+  it("購入は券を作り、その URL で購入者ページが開く(紙+電子も電子版を含む)", async () => {
     const res = await post("/admin/api/purchases", {
       event_id: "ev1",
       payment_method: "paypay",
       items: [
+        { variant_id: "tbf21-set", quantity: 2 },
         { variant_id: "tbf21-ebook", quantity: 1 },
-        { variant_id: "tbf20-paper", quantity: 2 },
       ],
       client_id: "c-1",
     });
     expect(res.status).toBe(201);
     const data = (await res.json()) as Created;
-    expect(data.total_jpy).toBe(1000 + 2000);
+    expect(data.total_jpy).toBe(1500 * 2 + 1000);
     expect(data.ticket).not.toBeNull();
-    // 末尾の b= は買った電子版の本(紙で買った tbf20 は載らない)
+    // 末尾の b= は買った本(買っていない tbf20 は載らない)
     expect(data.ticket!.url).toMatch(/^http:\/\/localhost\/d\/[a-z2-9]{10}\?exp=\d+&k=1&sig=[A-Za-z0-9_-]{22}&b=tbf21$/);
     expect(data.ticket!.code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
     expect(data.ticket!.qr_svg).toContain("<svg");
@@ -42,19 +42,16 @@ describe("POST /admin/api/purchases", () => {
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain("未来を掴め");
-    expect(html).not.toContain("More 分散型SNS"); // 紙で買った本は落とせない
+    expect(html).not.toContain("More 分散型SNS"); // 買っていない本は落とせない
 
     const row = await env.DB.prepare("SELECT exp, created_at FROM tokens WHERE id = ?1").bind(data.ticket!.token).first<{ exp: number; created_at: number }>();
     expect(row!.exp - row!.created_at).toBe(365 * 86400);
   });
 
-  it("紙だけの購入は券を作らない", async () => {
+  it("無効にした品目(紙のみ)は買えない", async () => {
     const res = await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-paper", quantity: 1 }] });
-    expect(res.status).toBe(201);
-    const data = (await res.json()) as Created;
-    expect(data.total_jpy).toBe(1500);
-    expect(data.ticket).toBeNull();
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM tokens").first<{ n: number }>();
+    expect(res.status).toBe(404);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases").first<{ n: number }>();
     expect(n!.n).toBe(0);
   });
 
@@ -72,11 +69,11 @@ describe("POST /admin/api/purchases", () => {
   });
 
   it("価格未定・未知の品目・不正な数量・不正な決済手段は弾く", async () => {
-    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-set", quantity: 1 }] })).status).toBe(400);
+    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf20-set", quantity: 1 }] })).status).toBe(400);
     expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "nope", quantity: 1 }] })).status).toBe(404);
-    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-paper", quantity: 0 }] })).status).toBe(400);
-    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "card", items: [{ variant_id: "tbf21-paper", quantity: 1 }] })).status).toBe(400);
-    expect((await post("/admin/api/purchases", { event_id: "nope", payment_method: "cash", items: [{ variant_id: "tbf21-paper", quantity: 1 }] })).status).toBe(404);
+    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [{ variant_id: "tbf21-set", quantity: 0 }] })).status).toBe(400);
+    expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "card", items: [{ variant_id: "tbf21-set", quantity: 1 }] })).status).toBe(400);
+    expect((await post("/admin/api/purchases", { event_id: "nope", payment_method: "cash", items: [{ variant_id: "tbf21-set", quantity: 1 }] })).status).toBe(404);
     expect((await post("/admin/api/purchases", { event_id: "ev1", payment_method: "cash", items: [] })).status).toBe(400);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases").first<{ n: number }>();
     expect(n!.n).toBe(0);
@@ -107,6 +104,6 @@ describe("GET /admin/api/catalog", () => {
     expect(data.events).toHaveLength(1);
     expect(data.default_event_id).toBe("ev1");
     expect(data.books.map((b) => b.id)).toEqual(["tbf21", "tbf20"]);
-    expect(data.books[0]!.variants.map((v) => v.kind)).toEqual(["paper", "ebook", "set"]);
+    expect(data.books[0]!.variants.map((v) => v.kind)).toEqual(["set", "ebook"]); // 無効な紙のみは出ない。並びは 紙+電子 → 電子
   });
 });

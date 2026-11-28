@@ -106,9 +106,12 @@ export function bookPage(p: { book: CatalogBook; others: CatalogBook[] }): Html 
       ${(d.spaces ?? []).map(
         (s) => html`<dl class="c-book-event"><dt class="custom-bg-color--primary">${s.event}</dt><dd class="custom-font-color--primary">${s.space}</dd></dl>`,
       )}
-      ${pr.paper !== null ? html`<dl class="c-book-price"><dt>頒布価格</dt><dd>${priceJa(pr.paper)}</dd></dl>` : ""}
+      ${pr.set !== null
+        ? html`<dl class="c-book-price"><dt>紙＋電子版</dt><dd>${priceJa(pr.set)}</dd></dl>`
+        : pr.paper !== null
+          ? html`<dl class="c-book-price"><dt>頒布価格</dt><dd>${priceJa(pr.paper)}</dd></dl>`
+          : ""}
       ${pr.ebook !== null ? html`<dl class="c-book-price c-book-price--digital"><dt>電子版</dt><dd>${priceJa(pr.ebook)}</dd></dl>` : ""}
-      ${pr.set !== null ? html`<dl class="c-book-price c-book-price--digital"><dt>電子版＋紙</dt><dd>${priceJa(pr.set)}</dd></dl>` : ""}
       ${b.market_url || b.booth_url
         ? html`<div class="c-book-online">
         <h2 class="c-book-online__head">オンライン</h2>

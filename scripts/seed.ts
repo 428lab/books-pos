@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 type Kind = "paper" | "ebook" | "set";
-const KINDS: readonly Kind[] = ["paper", "ebook", "set"];
+// 売る種類は set(紙+電子)と ebook(電子)。paper は過去の記録のために受け付けるだけ
+const KINDS: readonly Kind[] = ["set", "ebook", "paper"];
 
 type EventYaml = { id: string; name: string; starts_on?: string | null; ends_on?: string | null };
 type BookYaml = {
@@ -138,7 +139,13 @@ function toSql(data: Data): string {
     variants.join(",\n"),
     "ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, kind = excluded.kind, price_jpy = excluded.price_jpy, is_active = excluded.is_active;",
     "",
+    "-- prices に無い種類の品目は無効化する(紙のみの廃止など)。購入記録が参照するので行は消さない",
   );
+  for (const b of data.books) {
+    const kinds = KINDS.filter((k) => k in (b.prices ?? {}));
+    out.push(`UPDATE variants SET is_active = 0 WHERE book_id = ${q(b.id)}${kinds.length ? ` AND kind NOT IN (${kinds.map(q).join(", ")})` : ""};`);
+  }
+  out.push("");
   return out.join("\n");
 }
 

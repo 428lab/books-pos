@@ -18,10 +18,10 @@ export async function signedPath(token: string, exp: number, keyId = "1", signWi
 export const NOW = Math.floor(Date.now() / 1000);
 export const PDF_BYTES = new TextEncoder().encode("%PDF-1.4\n% test file\n%%EOF\n");
 
-/** 本 2 冊(tbf21 電子あり / tbf20)とイベントを入れる。前のテストの残りは消してから入れる */
+/** 本 2 冊とイベントを入れる。品目は 紙+電子(set)と 電子(ebook)。tbf21-paper は紙のみを廃止する前の品目(無効)で、過去の記録のテストに使う。前のテストの残りは消してから入れる */
 export async function seedCatalog() {
   await env.DB.batch(
-    ["code_attempts", "downloads", "mail_log", "tokens", "purchase_items", "purchases", "event_prices", "variants", "books", "events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+    ["code_attempts", "downloads", "mail_log", "tokens", "purchase_items", "purchases", "sales_entries", "event_prices", "variants", "books", "events"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
   await env.DB.batch([
     env.DB.prepare("INSERT INTO events (id, name, starts_on, ends_on) VALUES ('ev1', 'テストイベント', '2026-11-23', '2026-11-23')"),
@@ -31,11 +31,11 @@ export async function seedCatalog() {
     env.DB.prepare(
       "INSERT INTO books (id, slug, title, subtitle, event_label, event_no, cover_key, pdf_key, sort) VALUES ('tbf20', 'tbf20', 'More 分散型SNS', NULL, '技術書典20', 20, NULL, 'pdf/tbf20.pdf', 20)",
     ),
-    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf21-paper', 'tbf21', 'paper', 1500)"),
+    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy, is_active) VALUES ('tbf21-paper', 'tbf21', 'paper', 1500, 0)"),
     env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf21-ebook', 'tbf21', 'ebook', 1000)"),
-    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf21-set', 'tbf21', 'set', NULL)"),
-    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf20-paper', 'tbf20', 'paper', 1000)"),
+    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf21-set', 'tbf21', 'set', 1500)"),
     env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf20-ebook', 'tbf20', 'ebook', 500)"),
+    env.DB.prepare("INSERT INTO variants (id, book_id, kind, price_jpy) VALUES ('tbf20-set', 'tbf20', 'set', NULL)"),
   ]);
   await env.FILES.put("pdf/tbf21.pdf", PDF_BYTES, { httpMetadata: { contentType: "application/pdf" } });
 }
@@ -48,7 +48,7 @@ export type SeedTicketOptions = {
   max?: number;
   revokedAt?: number | null;
   voidedAt?: number | null;
-  /** 紙だけの購入にする */
+  /** 紙だけの購入にする(紙のみを廃止する前の記録。落とせる本が無い券の検証用) */
   paperOnly?: boolean;
 };
 

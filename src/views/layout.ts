@@ -23,99 +23,185 @@ export function coverUrl(coverKey: string | null): string | null {
 }
 
 /**
- * 全画面で共通の土台の CSS(トークン・ボタン・カード・入力欄・QR)。
- * 管理画面(POS・集計・購入詳細)はこれだけで描く。公開面は siteLayout(旧サイトの SCSS)を使い、これは読まない。
+ * 管理画面の共通の CSS(業務系のトーン。ライト固定)。
+ * 白いパネル + 薄いグレーの罫線 + プライマリの青 1 色 + 危険の赤 + 完了の緑。角丸は 4〜6px、影はほぼ無し。
+ * 寸法は「スマホ(標準): 入力 16px・押す物 44px」「PC(幅 900px 以上かつマウス): 文字 14px・入力 34px」の 2 段。
+ * 公開面は siteLayout(旧サイトの SCSS)を使い、これは読まない。
  */
 const BASE_CSS = `
 :root{
-  --bg:#faf8f4;--fg:#3d3935;--muted:#6a645d;--card:#fff;--line:#e5dfd5;--soft:#f2eee7;
-  --accent:#0065b0;--accent-fg:#fff;--link:#2f61b5;
-  --brand:#d80011;--brand-fg:#fff;--yellow:#fbc600;--yellow-fg:#3d3935;
-  --danger:#c0392b;--ok:#2f855a;--warn:#b7791f;
-  --focus:#0065b0;--shadow:0 1px 2px rgba(61,57,53,.06),0 6px 20px rgba(61,57,53,.07);
-  --radius:14px;--btn-radius:10px;
+  --bg:#f4f5f7;--panel:#fff;--fg:#1f2328;--muted:#5c636e;--line:#d8dce2;--line-soft:#e9ecf0;--soft:#f3f4f6;--hover:#f8f9fb;
+  --primary:#1d5ea8;--primary-fg:#fff;--primary-soft:#e9f1fb;--primary-line:#9dbde3;
+  --danger:#c42b2b;--danger-soft:#fdeeee;--ok:#2b7a3b;--ok-soft:#e8f4ea;--warn:#a85d00;--warn-soft:#fff5e5;
+  /* 以前の名前(各ページの CSS が参照している) */
+  --card:var(--panel);--accent:var(--primary);--accent-fg:var(--primary-fg);--link:var(--primary);--focus:var(--primary);
+  --radius:6px;--btn-radius:4px;
+  --ctl-h:44px;--ctl-fs:16px;--fs:15px;
   --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
-  --font-en:var(--font);--font-head:var(--font);
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color-scheme:light dark;
+  --adm-max:1200px;--gut:16px;
+  color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#151413;--fg:#f1ede7;--muted:#aaa39a;--card:#201e1c;--line:#38332e;--soft:#2a2724;
-  --accent:#5aa9ff;--accent-fg:#06182b;--link:#8db9ff;
-  --brand:#ff5a64;--brand-fg:#1a0204;--yellow:#fbc600;--yellow-fg:#1d1b18;
-  --danger:#ff7a6b;--ok:#5fcf93;--warn:#f0b14a;--focus:#8db9ff;--shadow:0 1px 2px rgba(0,0,0,.4);
-}}
+@media (min-width:900px){:root{--gut:24px}}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){:root{--ctl-h:34px;--ctl-fs:14px;--fs:14px}}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:76px}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 var(--font);-webkit-font-smoothing:antialiased}
-.wrap{max-width:560px;margin:0 auto;padding:16px}
-h1{font-size:20px;line-height:1.4;margin:0 0 4px}
-h2{font-size:16px;line-height:1.45;margin:0}
-h3{font-size:15px;line-height:1.45;margin:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:110px}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs)/1.6 var(--font);-webkit-font-smoothing:antialiased}
+h1{font-size:20px;line-height:1.35;margin:0;font-weight:700}
+h2{font-size:14px;line-height:1.4;margin:0;font-weight:700}
+h3{font-size:14px;line-height:1.4;margin:0}
 p{margin:0}
-.muted{color:var(--muted)}
 a{color:var(--link);text-underline-offset:.18em}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.muted{color:var(--muted)}
 .small{font-size:13px}
+.num,.tnum{font-variant-numeric:tabular-nums}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
-button,.btn{font:inherit;font-size:16px;font-weight:600;line-height:1.3;min-height:44px;border-radius:var(--btn-radius);border:1px solid var(--line);background:var(--card);color:var(--fg);padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .15s}
-button:hover:not(:disabled),.btn:hover{border-color:var(--muted)}
-.btn-primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.btn-primary:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
-.btn-danger{color:var(--danger);border-color:var(--danger)}
-button:disabled{opacity:.45;cursor:default}
-img.cover{width:72px;height:auto;aspect-ratio:1/1.414;object-fit:cover;border-radius:4px;background:var(--line);flex:none;display:block}
-.nocover{width:72px;aspect-ratio:1/1.414;border-radius:4px;background:var(--soft);border:1px solid var(--line);flex:none;display:grid;place-items:center;text-align:center;padding:10%;overflow:hidden;container-type:inline-size}
-/* 表紙の無い本は書名だけの仮の表紙にする */
-.nocover span{font-family:var(--font-head);font-weight:700;font-size:clamp(8px,10cqi,30px);line-height:1.35;word-break:break-word;color:var(--fg)}
 .row{display:flex;gap:12px;align-items:flex-start}
 .stack{display:grid;gap:12px}
-.notice{border-left:4px solid var(--warn);padding:10px 12px;background:var(--card);border-radius:8px}
-.notice-ok{border-left-color:var(--ok)}
-input[type=email],input[type=text]{font:inherit;font-size:16px;min-height:48px;border-radius:var(--btn-radius);border:1.5px solid var(--line);background:var(--card);color:var(--fg);padding:0 14px;flex:1;min-width:0}
-input[type=email]:focus,input[type=text]:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
-input::placeholder{color:var(--muted);opacity:.8}
-#code form,#code form>*{min-width:0}
-code{font-family:var(--mono);font-size:13px;word-break:break-all}
-.qr{background:#fff;border-radius:12px;padding:12px;max-width:360px;width:100%;margin:0 auto}
+/* 管理画面の外(ログインが要る旨のページなど)で使う細い 1 列 */
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.card{padding:14px}
+
+/* ---------- ボタンと入力欄 ---------- */
+button,.btn{font:inherit;font-size:var(--ctl-fs);font-weight:600;line-height:1.25;min-height:var(--ctl-h);border-radius:var(--btn-radius);border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:0 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:hover:not(:disabled),.btn:hover{background:var(--hover);border-color:#b9bfc8}
+button:active:not(:disabled){background:var(--soft)}
+.btn-primary,.btn-primary:hover:not(:disabled){background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+.btn-primary:hover:not(:disabled){background:#174f8f}
+.btn-danger{color:var(--danger);border-color:#e3a5a5}
+.btn-danger:hover:not(:disabled){background:var(--danger-soft);border-color:var(--danger)}
+button:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:default}
+input[type=email],input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{font:inherit;font-size:var(--ctl-fs);min-height:var(--ctl-h);border-radius:var(--btn-radius);border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:0 10px;min-width:0}
+select{padding-right:28px;appearance:none;-webkit-appearance:none;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235c636e'/%3E%3C/svg%3E") no-repeat right 10px center}
+input[type=date],input[type=month]{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 2px var(--primary-soft)}
+input:disabled{background:var(--soft);color:var(--muted)}
+input[aria-invalid=true]{border-color:var(--danger)}
+input::placeholder{color:#9aa1ab}
+.fld{display:grid;gap:4px;min-width:0}
+.fld>label,.fld>.lbl{font-size:13px;font-weight:600;color:var(--fg)}
+.fld .opt{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+.fld input,.fld select{width:100%}
+.err{color:var(--danger);font-size:13px;font-weight:600}
+.err:empty{display:none}
+code{font-family:var(--mono);font-size:12px;word-break:break-all}
+
+/* ---------- 表紙・QR ---------- */
+img.cover{width:72px;height:auto;aspect-ratio:1/1.414;object-fit:cover;border-radius:2px;background:var(--line-soft);flex:none;display:block}
+.nocover{width:72px;aspect-ratio:1/1.414;border-radius:2px;background:var(--soft);border:1px solid var(--line);flex:none;display:grid;place-items:center;text-align:center;padding:10%;overflow:hidden;container-type:inline-size}
+.nocover span{font-weight:700;font-size:clamp(8px,10cqi,30px);line-height:1.35;word-break:break-word;color:var(--fg)}
+.qr{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px;max-width:320px;width:100%;margin:0 auto}
 .qr svg{display:block;width:100%;height:auto}
-.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--soft);color:var(--fg);white-space:nowrap}
-/* 管理画面で共通の行き先(POS / 集計 / イベントと価格)。POS では .adm-menu(≡)に畳む */
-.adm-nav{display:flex;flex-wrap:wrap;gap:4px;margin:0 -10px;font-size:14px}
-.adm-nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border-radius:999px;color:var(--muted);font-weight:600;text-decoration:none}
-.adm-nav a:hover{color:var(--fg)}
-.adm-nav a[aria-current=page]{background:var(--soft);color:var(--fg)}
-.adm-nav a.back{color:var(--link)}
-details.adm-menu{position:relative;flex:none}
-.adm-menu>summary{list-style:none;cursor:pointer;min-height:44px;min-width:44px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:14px;font-weight:600}
-.adm-menu>summary::-webkit-details-marker{display:none}
-.adm-menu>summary::before{content:"";width:16px;height:12px;background:linear-gradient(currentColor 0 2px,transparent 2px 5px,currentColor 5px 7px,transparent 7px 10px,currentColor 10px 12px)}
-.adm-menu[open]>summary{border-color:var(--fg)}
-.adm-menu .sheet{position:absolute;right:0;top:calc(100% + 6px);min-width:240px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:grid;z-index:6}
-.adm-menu .sheet a{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;border-radius:8px;color:var(--fg);text-decoration:none;font-weight:600}
-.adm-menu .sheet a:hover{background:var(--soft)}
-.adm-menu .sheet a .sub{font-size:12px;color:var(--muted);font-weight:400;margin-left:auto}
-.adm-menu .sheet hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+
+/* ---------- 固定ヘッダ(アプリ名 + タブ)。どのページでも同じ位置・同じ並び ---------- */
+.adm-top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.adm-tabs{display:flex;align-items:stretch;max-width:var(--adm-max);margin:0 auto;padding:0 4px}
+.adm-tabs a{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 4px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.adm-tabs a:hover{color:var(--fg);background:var(--hover)}
+.adm-tabs a[aria-current=page]{color:var(--primary);border-bottom-color:var(--primary)}
+.adm-tabs .brand{display:none}
+@media (min-width:900px){
+  .adm-tabs{padding:0 var(--gut);gap:4px}
+  .adm-tabs a{flex:0 0 auto;padding:0 14px;font-size:14px;min-height:46px}
+  .adm-tabs .brand{display:flex;align-items:center;flex:none;margin-right:20px;font-size:13px;font-weight:700;color:var(--fg);white-space:nowrap}
+  .adm-tabs .brand small{font-size:inherit;font-weight:400;color:var(--muted);margin-left:6px}
+}
+
+/* ---------- 本文。上から「ページ見出し行(タイトル + 右端に主ボタン)」→ パネル ---------- */
+.adm-main{max-width:var(--adm-max);margin:0 auto;padding:14px var(--gut) 32px;display:grid;gap:14px;align-content:start}
+.adm-head{display:grid;gap:2px}
+.adm-back{font-size:13px;margin:0}
+.adm-back a{display:inline-flex;align-items:center;min-height:32px;text-decoration:none}
+.adm-back a:hover{text-decoration:underline}
+.adm-head-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-height:var(--ctl-h)}
+.adm-head-t{flex:1 1 auto;min-width:0}
+.adm-head-t h1{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.adm-sub{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:0 12px;margin-top:2px}
+.adm-sub b{color:var(--fg);font-weight:600}
+.adm-head-a{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel{min-width:0}
+.panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.panel-h h2{flex:1 1 auto}
+.panel-h .aside{font-size:12px;color:var(--muted)}
+.panel-b{padding:14px;display:grid;gap:12px}
+.panel-f{padding:8px 14px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--muted)}
+/* 状態の小さな印(開催中など)。色は意味のあるところだけ */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1;padding:3px 6px;border-radius:3px;border:1px solid var(--line);color:var(--muted);background:var(--panel);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:#a9d2b1;background:var(--ok-soft)}
+.badge.pri{color:var(--primary);border-color:var(--primary-line);background:var(--primary-soft)}
+.note{font-size:13px;padding:8px 12px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--panel);border-radius:var(--btn-radius)}
+.note.bad{border-left-color:var(--danger);color:var(--danger)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+
+/* ---------- 表 ---------- */
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:8px 12px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:middle;height:38px}
+.tbl thead th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--line);height:32px;padding-top:6px;padding-bottom:6px}
+.tbl tbody tr:hover{background:var(--hover)}
+.tbl .num{text-align:right;white-space:nowrap}
+.tbl tfoot td{font-weight:700;border-top:1px solid var(--line);border-bottom:0;background:var(--soft)}
+.tbl tbody tr:last-child>*{border-bottom:0}
+.tbl .none td{color:var(--muted);text-align:center}
+.scroll{overflow-x:auto}
+
+/* ---------- 下に固定のツールバー(状態の文字 + 元に戻す + 保存) ---------- */
+.adm-bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--panel);border-top:1px solid var(--line);padding:8px var(--gut) calc(8px + env(safe-area-inset-bottom))}
+.adm-bar-in{max-width:var(--adm-max);margin:0 auto;display:flex;gap:8px;align-items:center}
+.adm-bar .status{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--muted);display:flex;align-items:center;gap:6px}
+.adm-bar .status.dirty{color:var(--warn);font-weight:600}
+.adm-bar .status.dirty::before{content:"";flex:none;width:7px;height:7px;border-radius:999px;background:currentColor}
+.adm-bar .status.bad{color:var(--danger);font-weight:600}
+.adm-bar .status.ok{color:var(--ok)}
+.adm-bar button{min-height:44px}
+.adm-bar .btn-primary{min-width:104px}
+@media (min-width:900px){.adm-bar button{min-height:36px}.adm-bar .btn-primary{min-width:140px}}
+.has-bar{padding-bottom:84px}
+
+.toast{position:fixed;left:16px;right:16px;bottom:88px;max-width:440px;margin:0 auto;background:#2b3038;color:#fff;padding:10px 14px;border-radius:var(--btn-radius);text-align:center;font-size:14px;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 `;
 
-export type AdminPage = "pos" | "report" | "events" | "purchase";
+export type AdminPage = "pos" | "report" | "sales" | "events" | "purchase";
 
 /**
- * 管理画面で共通の行き先。すべての管理ページの上に同じ並びで置き、いまの画面に印を付ける。
- * back を渡すと先頭に「← …」を足す(価格表 → イベント一覧 など)。
+ * 管理画面の一番上に固定するヘッダ(PC はアプリ名 + タブ、スマホはタブだけ)。すべての管理ページの body の先頭に置く。
+ * posEvent を渡すと「レジ」のタブは ?event= 付きになり、POS がそのイベントを選んだ状態で開く。
+ * extra は POS のイベント選択の行のように、タブの下に同じ固定ヘッダとして続ける部品。
  */
-export function adminNav(current: AdminPage, opts: { back?: { href: string; label: string }; /** POS に行くときに選んでおくイベント */ posEvent?: string } = {}): Html {
-  const item = (page: AdminPage, href: string, label: string) =>
+export function adminTabs(current: AdminPage, opts: { posEvent?: string; extra?: Html } = {}): Html {
+  const tab = (page: AdminPage, href: string, label: string) =>
     html`<a href="${href}"${current === page ? html` aria-current="page"` : ""}>${label}</a>`;
-  const back = opts.back;
-  return html`<nav class="adm-nav" aria-label="管理画面">
-  ${back ? html`<a class="back" href="${back.href}">← ${back.label}</a>` : ""}
-  ${item("pos", opts.posEvent ? `/admin?event=${encodeURIComponent(opts.posEvent)}` : "/admin", "POS(レジ)")}
-  ${item("report", "/admin/report", "集計")}
-  ${item("events", "/admin/events", "イベントと価格")}
-</nav>`;
+  return html`<header class="adm-top">
+  <nav class="adm-tabs" aria-label="管理画面">
+    <span class="brand" aria-hidden="true">428lab books<small>管理</small></span>
+    ${tab("pos", opts.posEvent ? `/admin?event=${encodeURIComponent(opts.posEvent)}` : "/admin", "レジ")}
+    ${tab("report", "/admin/report", "集計")}
+    ${tab("sales", "/admin/sales", "売上入力")}
+    ${tab("events", "/admin/events", "イベントと価格")}
+  </nav>
+  ${opts.extra ?? ""}
+</header>`;
+}
+
+/** 見出しの上に置く戻りリンク(価格表 → イベント一覧、購入の再表示 → レジ)。下の階層のページにだけ 1 つ置く */
+export function backLink(href: string, label: string): Html {
+  return html`<p class="adm-back"><a href="${href}">← ${label}</a></p>`;
+}
+
+/**
+ * ページ見出し行。全ページで同じ形にする: [戻りリンク] / タイトル + 補足の 1 行 / 右端に主な操作。
+ * title と sub は Html でもよい(価格表のように中に id 付きの span を置くため)。
+ */
+export function pageHead(o: { title: Html | string; sub?: Html | string | null; back?: { href: string; label: string }; actions?: Html | null }): Html {
+  return html`<div class="adm-head">
+  ${o.back ? backLink(o.back.href, o.back.label) : ""}
+  <div class="adm-head-row">
+    <div class="adm-head-t"><h1>${o.title}</h1>${o.sub ? html`<p class="adm-sub">${o.sub}</p>` : ""}</div>
+    ${o.actions ? html`<div class="adm-head-a">${o.actions}</div>` : ""}
+  </div>
+</div>`;
 }
 
 /** 管理画面(POS・集計・購入の再表示)のレイアウト。公開面は siteLayout を使う */
@@ -145,8 +231,7 @@ ${m.description ? html`<meta property="og:description" content="${m.description}
 ${m.image ? html`<meta property="og:image" content="${m.image}">` : ""}
 <meta name="twitter:card" content="${m.image ? "summary_large_image" : "summary"}">`
   : ""}
-<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
 <style>${raw(BASE_CSS)}</style>
 ${opts.head ?? ""}
 </head>

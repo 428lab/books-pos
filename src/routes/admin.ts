@@ -3,7 +3,6 @@
  * ログインの仕組みは書かず Access に任せるが、Access を通ってきたことだけは入口で確かめる(src/lib/admin-guard.ts)。
  */
 import { Hono } from "hono";
-import { html, raw } from "hono/html";
 import { renderSVG } from "uqr";
 import posClient from "../client/pos.client.js";
 import swClient from "../client/sw.client.js";
@@ -14,10 +13,12 @@ import { formatCode } from "../lib/code";
 import { defaultEventId, todayJst } from "../lib/events";
 import { ID_RE } from "../lib/id";
 import { activeTicketFor, createPurchase, PAYMENT_METHODS, type PaymentMethod, PurchaseError, voidPurchase } from "../lib/purchase";
-import { adminNav, coverUrl, dateJa, dateTimeJa, layout, yen } from "../views/layout";
+import { coverUrl, dateJa } from "../views/layout";
+import { purchasePage } from "../views/purchase";
 import { posPage } from "../views/pos";
 import events from "./events";
 import report from "./report";
+import sales from "./sales";
 
 const app = new Hono<AppEnv>();
 
@@ -35,6 +36,7 @@ function qrSvg(url: string): string {
 app.get("/", (c) => c.html(posPage()));
 app.route("/", report); // /admin/report と /admin/report.csv
 app.route("/", events); // /admin/events と /admin/api/events(イベントと、イベントごとの価格)
+app.route("/", sales); // /admin/sales と /admin/api/sales(後から入れる売上)
 
 // POS のクライアント(PWA)。Service Worker は scope の都合で /admin/ 配下に置く
 const JS_HEADERS = { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" };
@@ -48,8 +50,8 @@ app.get("/manifest.webmanifest", (c) =>
       start_url: "/admin",
       scope: "/admin/",
       display: "standalone",
-      background_color: "#141414",
-      theme_color: "#141414",
+      background_color: "#f4f5f7",
+      theme_color: "#ffffff",
       lang: "ja",
       icons: [{ src: "/admin/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
     }),
@@ -71,7 +73,7 @@ app.get("/api/catalog", async (c) => {
     db.prepare("SELECT id, name, starts_on, ends_on FROM events ORDER BY starts_on DESC, id").all<EventRow>(),
     db.prepare("SELECT id, title, subtitle, event_label, cover_key, sort FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db.prepare(
-      "SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1 ORDER BY CASE kind WHEN 'paper' THEN 0 WHEN 'ebook' THEN 1 ELSE 2 END",
+      "SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1 ORDER BY CASE kind WHEN 'set' THEN 0 WHEN 'ebook' THEN 1 ELSE 2 END",
     ).all<VariantRow>(),
     db.prepare("SELECT event_id, variant_id, price_jpy FROM event_prices").all<EventPriceRow>(),
   ]);
@@ -184,33 +186,7 @@ app.get("/purchases/:id", async (c) => {
     .bind(id)
     .all<{ title: string; kind: string; quantity: number; unit_price_jpy: number }>();
   const ticket = p.voided_at ? null : await activeTicketFor(c.env, id, baseUrl(c));
-  const KIND: Record<string, string> = { paper: "紙", ebook: "電子", set: "紙+電子" };
-  const PAY: Record<string, string> = { cash: "現金", paypay: "PayPay", tbf_postpay: "技術書典後払い", other: "その他" };
-  const body = html`
-<div class="wrap stack">
-  ${adminNav("purchase", { back: { href: "/admin", label: "POS に戻る" } })}
-  <h1>購入 ${p.id}</h1>
-  <p class="muted small">${p.event_name} / ${dateTimeJa(p.created_at)} / ${PAY[p.payment_method] ?? p.payment_method}</p>
-  ${p.voided_at ? html`<p class="notice">この購入は ${dateTimeJa(p.voided_at)} に取り消されています。${p.note ?? ""}</p>` : ""}
-  <ul class="card" style="margin:0;padding-left:20px">
-    ${items.map((it) => html`<li>${it.title}(${KIND[it.kind] ?? it.kind})× ${it.quantity} … ${yen(it.unit_price_jpy * it.quantity)}</li>`)}
-  </ul>
-  <p style="font-size:22px;font-weight:700">合計 ${yen(p.total_jpy)}</p>
-  ${ticket
-    ? html`<div class="card stack">
-        <div class="qr">${raw(qrSvg(ticket.url))}</div>
-        <p class="small muted">期限 ${dateJa(ticket.exp)} まで</p>
-        <p>ダウンロードコード <b style="font-size:20px;letter-spacing:.06em">${formatCode(ticket.token)}</b></p>
-        <code>${ticket.url}</code>
-      </div>`
-    : ""}
-  ${p.voided_at
-    ? ""
-    : html`<form method="post" action="/admin/purchases/${p.id}/void" onsubmit="return confirm('取り消します。券も無効になります。')">
-        <button class="btn-danger" type="submit">この購入を取り消す</button>
-      </form>`}
-</div>`;
-  return c.html(layout({ title: `購入 ${p.id} | 428lab books`, body }));
+  return c.html(purchasePage({ p, items, ticket, qrSvg: ticket ? qrSvg(ticket.url) : null }));
 });
 
 app.post("/purchases/:id/void", async (c) => {

@@ -15,26 +15,26 @@ async function buy(items: { variant_id: string; quantity: number }[], payment_me
 
 describe("集計 /admin/report", () => {
   it("決済手段別・商品別の合計を出し、取り消しは除く", async () => {
-    await buy([{ variant_id: "tbf21-paper", quantity: 2 }], "cash"); // 3000
-    await buy([{ variant_id: "tbf21-ebook", quantity: 1 }, { variant_id: "tbf20-paper", quantity: 1 }], "paypay"); // 2000
+    await buy([{ variant_id: "tbf21-set", quantity: 2 }], "cash"); // 3000
+    await buy([{ variant_id: "tbf21-ebook", quantity: 1 }, { variant_id: "tbf20-ebook", quantity: 1 }], "paypay"); // 1500
     const voided = await buy([{ variant_id: "tbf20-ebook", quantity: 1 }], "cash"); // 500 → 取り消し
     await app.request(`/admin/api/purchases/${voided.purchase_id}/void`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }, env);
 
     const res = await app.request("/admin/report?event=ev1", { method: "GET" }, env);
     expect(res.status).toBe(200);
     const page = await res.text();
-    expect(page).toContain("¥5,000");
+    expect(page).toContain("¥4,500");
     expect(page).toContain("/ 2 件");
     expect(page).toMatch(/現金<\/td><td class="num">1<\/td><td class="num">¥3,000/);
-    expect(page).toMatch(/PayPay<\/td><td class="num">1<\/td><td class="num">¥2,000/);
-    expect(page).toMatch(/未来を掴め<\/td><td>紙<\/td><td class="num">2<\/td><td class="num">¥3,000/);
+    expect(page).toMatch(/PayPay<\/td><td class="num">1<\/td><td class="num">¥1,500/);
+    expect(page).toMatch(/未来を掴め<\/td><td>紙\+電子<\/td><td class="num">2<\/td><td class="num">¥3,000/);
     expect(page).toContain("取り消し 1 件");
-    expect(page).toContain("券の発行 2 枚");
+    expect(page).toContain("券の発行 3 枚"); // 取り消した購入の券も発行数には入る
   });
 
   it("CSV は購入 1 品目 1 行、BOM 付き、取り消しに印", async () => {
-    await buy([{ variant_id: "tbf21-paper", quantity: 1 }, { variant_id: "tbf21-ebook", quantity: 1 }], "cash");
-    const voided = await buy([{ variant_id: "tbf20-paper", quantity: 1 }], "other");
+    await buy([{ variant_id: "tbf21-set", quantity: 1 }, { variant_id: "tbf21-ebook", quantity: 1 }], "cash");
+    const voided = await buy([{ variant_id: "tbf20-ebook", quantity: 1 }], "other");
     await app.request(`/admin/api/purchases/${voided.purchase_id}/void`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }, env);
 
     const res = await app.request("/admin/report.csv?event=ev1", { method: "GET" }, env);
@@ -47,9 +47,9 @@ describe("集計 /admin/report", () => {
     const rows = text.split("\r\n").filter(Boolean);
     expect(rows).toHaveLength(4); // ヘッダ + 3 品目
     expect(rows[0]).toBe("購入ID,日時,イベント,決済手段,本,種類,数量,単価,金額,取り消し");
-    expect(rows[1]).toMatch(/^[a-z2-9]{10},\d{4}\/\d{2}\/\d{2} \d{2}:\d{2},テストイベント,現金,未来を掴め,紙,1,1500,1500,$/);
+    expect(rows[1]).toMatch(/^[a-z2-9]{10},\d{4}\/\d{2}\/\d{2} \d{2}:\d{2},テストイベント,現金,未来を掴め,紙\+電子,1,1500,1500,$/);
     expect(rows[2]).toMatch(/,現金,未来を掴め,電子,1,1000,1000,$/);
-    expect(rows[3]).toMatch(/,その他,More 分散型SNS,紙,1,1000,1000,取り消し$/);
+    expect(rows[3]).toMatch(/,その他,More 分散型SNS,電子,1,500,500,取り消し$/);
   });
 
   it("知らないイベント名なら先頭のイベントにする", async () => {
