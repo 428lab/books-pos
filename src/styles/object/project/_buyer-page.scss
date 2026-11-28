@@ -36,6 +36,50 @@
   font-weight: 700;
   letter-spacing: 0;
 }
+// 無効な URL(書き換え・切れ)のときの「試してほしいこと」。白い箱に番号つきで並べる
+.p-buyer-steps {
+  counter-reset: step;
+  list-style: none;
+  margin: 0;
+  padding: 16px 20px;
+  background-color: rgba(255, 255, 255, 0.8);
+  border-radius: 20px;
+  display: grid;
+  gap: 10px;
+  li {
+    position: relative;
+    padding-left: 2.2em;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.6;
+    b {
+      font-weight: 700;
+    }
+    &::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 0.1em;
+      width: 1.6em;
+      height: 1.6em;
+      border-radius: 50%;
+      background-color: $c-primary;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+}
+// 無効な URL の見出しは赤で、何が起きたかを一目で分ける
+.p-buyer--invalid .c-book-head__sub {
+  background-color: $c-primary;
+  color: #fff;
+}
 .p-buyer-empty {
   background-color: rgba(255, 255, 255, 0.8);
   border-radius: 20px;

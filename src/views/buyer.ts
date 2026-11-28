@@ -4,7 +4,7 @@
  * スタイルは src/styles/object/project/_buyer-page.scss。
  */
 import { html, raw } from "hono/html";
-import type { DownloadableBook, TicketRow } from "../lib/ticket";
+import type { DownloadableBook, FailureView, TicketRow } from "../lib/ticket";
 import { coverUrl, dateJa, type Html, siteHeader, siteLayout } from "./layout";
 
 export type MailStatus = "sent" | "invalid" | "limit" | "error";
@@ -91,17 +91,31 @@ document.querySelectorAll('form[data-remaining]').forEach(function(f){
   return siteLayout({ title: "電子版のダウンロード", path: "/", body, robots: "noindex", share: false });
 }
 
-export function ticketErrorPage(p: { title: string; detail: string }): Html {
+/**
+ * 券のエラーページ。
+ * URL が無効(書き換え)・形が崩れている(切れた)ときは「Invalid URL」の見出しにして、直し方を順に示す。
+ * それ以外(期限切れ・失効・記録なし)は「Sorry」で、連絡先への案内だけにする。
+ */
+export function ticketErrorPage(p: Pick<FailureView, "kind" | "title" | "detail">): Html {
+  const urlTrouble = p.kind === "invalid" || p.kind === "broken";
+  const steps = urlTrouble
+    ? html`<ol class="p-buyer-steps" aria-label="試してほしいこと">
+      <li>購入時の QR コードを、もう一度カメラで読み取る</li>
+      <li>メールなどで受け取った URL を、途中で切らずにそのまま開く(手で打ち直さない)</li>
+      <li>5 文字-5 文字の<b>ダウンロードコード</b>をお持ちなら、トップページで入力する</li>
+    </ol>`
+    : "";
   const body = html`${siteHeader(false)}
 <div class="p-buyer-wrap">
-  <div class="p-buyer p-buyer--error">
+  <div class="p-buyer p-buyer--error${urlTrouble ? " p-buyer--invalid" : ""}" data-kind="${p.kind}">
     <h1 class="c-book-head p-buyer-head">
-      <span class="c-book-head__main">Sorry</span>
+      <span class="c-book-head__main">${urlTrouble ? "Invalid URL" : "Sorry"}</span>
       <span class="c-book-head__sub">${p.title}</span>
     </h1>
     <p class="p-buyer-lead">${p.detail}</p>
+    ${steps}
     <div class="p-buyer-acts">
-      <a class="p-buyer-btn" href="/#code">コードを入れ直す</a>
+      <a class="p-buyer-btn" href="/#code">${urlTrouble ? "コードを入れる" : "コードを入れ直す"}</a>
       <a class="p-buyer-btn p-buyer-btn--ghost" href="/">トップへ</a>
     </div>
   </div>

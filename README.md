@@ -11,7 +11,7 @@
 - `/admin/report` … イベント別の集計。会場(POS)の売上と後から入れた売上を並べ、合計を出す。`/admin/report.csv` で 1 購入 1 品目の CSV(後から入れた分は月ごとに 1 行)
 - `/admin/sales` … 売上の後入力。技術書典のマーケットや後払いなど POS を通らずに売れた分を「イベント × 月 × 品目 × 数量」で入れる(券は出さない)。単価は入れた時点のそのイベントの価格。API は `/admin/api/sales`
 - `/admin/events` … イベントの追加・修正・削除と、イベントごとの価格表(`/admin/events/:id`)。空欄のセルは通常価格(`data/books.yaml` の `prices`)のまま、入れた値がそのイベントだけの価格になる。別のイベントと同じ価格にすることもできる。API は `/admin/api/events`。管理画面はどのページも一番上に同じタブ(レジ / 集計 / 売上入力 / イベントと価格)を固定している
-- `/d/:token?exp&k&sig&b` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る。`b` は買った本の id の手がかりで権限には使わない
+- `/d/:token?exp&k&sig&b` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る。`b` は買った本の id の手がかりで権限には使わない。書き換えた URL は 403「この URL は無効です」、切れた URL は 404「URL が正しくありません」、期限切れ・失効は 410
 - `/covers/*`、`/samples/*`、`/site/*` … 表紙・紙面サンプル・ロゴやメインビジュアル(公開)。PDF は Worker を通さないと出ない
 - `/assets/*` … 公開面の CSS(`src/styles` を sass でビルドしたもの)、クライアント JS、同梱の Swiper
 - `/book/001`〜`/book/005` … 旧サイトの URL。新しい id へ 301

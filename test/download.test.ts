@@ -34,21 +34,43 @@ describe("購入者ページ /d/:token", () => {
     expect(await res.text()).toContain("期限切れ");
   });
 
-  it("署名が合わない券は 404", async () => {
+  it("署名が合わない(書き換えた)URL は 403 で「この URL は無効です」", async () => {
     const t = await seedTicket();
     const tampered = t.path.replace(/sig=(.)/, (_, c: string) => `sig=${c === "A" ? "B" : "A"}`);
-    expect((await get(tampered)).status).toBe(404);
+    const res = await get(tampered);
+    expect(res.status).toBe(403);
+    const html = await res.text();
+    expect(html).toContain("この URL は無効です");
+    expect(html).toContain("Invalid URL");
+    expect(html).toContain("ダウンロードコード"); // 直し方の案内
     // exp だけ延ばす
-    expect((await get(t.path.replace(`exp=${t.exp}`, `exp=${t.exp + 86400}`))).status).toBe(404);
-    // 別の鍵番号を名乗る
-    expect((await get(t.path.replace("k=1", "k=2"))).status).toBe(404);
-    // 署名なし
-    expect((await get(`/d/${t.token}`)).status).toBe(404);
+    expect((await get(t.path.replace(`exp=${t.exp}`, `exp=${t.exp + 86400}`))).status).toBe(403);
+    // 別の鍵番号を名乗る(ある世代でも、無い世代でも)
+    expect((await get(t.path.replace("k=1", "k=2"))).status).toBe(403);
+    expect((await get(t.path.replace("k=1", "k=9"))).status).toBe(403);
+    // token を 1 文字変える
+    expect((await get(t.path.replace(`/d/${t.token}`, `/d/${t.token.slice(0, 9)}${t.token[9] === "a" ? "b" : "a"}`))).status).toBe(403);
   });
 
-  it("署名は正しいが DB にない券は 404", async () => {
+  it("形が崩れた(切れた)URL は 404 で「URL が正しくありません」", async () => {
+    const t = await seedTicket();
+    // 署名なし
+    const res = await get(`/d/${t.token}`);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("URL が正しくありません");
+    // 署名が途中で切れている
+    expect((await get(t.path.slice(0, -3))).status).toBe(404);
+    // exp が数字でない
+    expect((await get(t.path.replace(`exp=${t.exp}`, "exp=abc"))).status).toBe(404);
+  });
+
+  it("署名は正しいが DB にない券は 404 で「券が見つかりません」", async () => {
     const path = await signedPath("zzzzzzzzzz", NOW + 3600);
-    expect((await get(path)).status).toBe(404);
+    const res = await get(path);
+    expect(res.status).toBe(404);
+    const html = await res.text();
+    expect(html).toContain("券が見つかりません");
+    expect(html).not.toContain("Invalid URL");
   });
 
   it("失効した券は 410", async () => {
@@ -63,10 +85,12 @@ describe("購入者ページ /d/:token", () => {
     expect((await get(t.path)).status).toBe(410);
   });
 
-  it("URL の exp が DB の記録と違う券は、署名が通っても弾く", async () => {
+  it("URL の exp が DB の記録と違う券は、署名が通っても無効(403)", async () => {
     const t = await seedTicket();
     const other = await signedPath(t.token, t.exp + 1);
-    expect((await get(other)).status).toBe(404);
+    const res = await get(other);
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain("この URL は無効です");
   });
 
   it("URL の b= は手がかりにすぎず、書き換えても落とせる本は増えない", async () => {
@@ -111,12 +135,14 @@ describe("配信 POST /d/:token/files/:bookId", () => {
     expect(await downloadCount(t.token)).toBe(0);
   });
 
-  it("署名不一致なら 404 で何も記録しない", async () => {
+  it("署名不一致なら 403 で何も記録しない", async () => {
     const t = await seedTicket();
     const tampered = t.path.replace(/sig=(.)/, (_, c: string) => `sig=${c === "A" ? "B" : "A"}`);
     const res = await download(tampered);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
     expect(await downloadCount(t.token)).toBe(0);
+    // 署名なしは 404
+    expect((await download(`/d/${t.token}?`)).status).toBe(404);
   });
 
   it("失効した券なら 410 で何も記録しない", async () => {
