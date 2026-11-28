@@ -6,7 +6,11 @@
 import { newId } from "./id";
 
 export type Kind = "paper" | "ebook" | "set";
-export const KINDS: readonly Kind[] = ["paper", "ebook", "set"];
+/**
+ * 売る種類。技術書典に合わせて「紙+電子(set)」と「電子(ebook)」の 2 つ(2026-11-28 に紙のみを廃止)。
+ * paper は過去の購入記録と無効化した品目のために型と表示名にだけ残し、価格表・売上入力・POS には出さない。
+ */
+export const KINDS: readonly Kind[] = ["set", "ebook"];
 /** イベント ID。seed と同じ規則(小文字英数とハイフン、41 文字まで) */
 export const EVENT_ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -192,6 +196,7 @@ export async function deleteEvent(db: D1Database, id: string): Promise<void> {
   await requireEvent(db, id);
   const e = await getEvent(db, id);
   if (e?.has_purchases) throw new EventError("購入の記録(取り消し済みを含む)があるイベントは消せません", 409);
+  if (await db.prepare("SELECT 1 FROM sales_entries WHERE event_id = ?1 LIMIT 1").bind(id).first()) throw new EventError("後から入れた売上があるイベントは消せません", 409);
   await db.batch([db.prepare("DELETE FROM event_prices WHERE event_id = ?1").bind(id), db.prepare("DELETE FROM events WHERE id = ?1").bind(id)]);
 }
 

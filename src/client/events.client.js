@@ -80,6 +80,14 @@
     var btn = $('#ne-submit');
     var name = $('#ne-name'), starts = $('#ne-starts'), ends = $('#ne-ends'), id = $('#ne-id'), copy = $('#ne-copy');
 
+    // 見出し行の「イベントを追加」: フォームまで送って名前の欄にカーソルを置く
+    var jump = $('#ne-jump');
+    if (jump) jump.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      name.focus({ preventScroll: true });
+    });
+
     [name, starts, ends, id].forEach(function (el) { el.addEventListener('input', function () { el.removeAttribute('aria-invalid'); showErr(err, ''); }); });
 
     function fail(el, msg) {

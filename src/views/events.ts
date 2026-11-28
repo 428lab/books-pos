@@ -1,153 +1,119 @@
 /**
  * イベントと価格の管理画面。
- * - 一覧 /admin/events: イベントのカードと「イベントを追加」。PC 幅(≥ 900px)では左に一覧、右にフォームの 2 列
- * - 価格表 /admin/events/:id: 本 × 3 種類(紙・電子・紙+電子)の価格。スマホでは本ごとのカード(中に 3 つの入力を縦に)、
+ * - 一覧 /admin/events: イベントの一覧(1 つのパネルに行で並べる)と「イベントを追加」。PC 幅(≥ 900px)では左に一覧、右にフォームの 2 列
+ * - 価格表 /admin/events/:id: 本 × 3 種類(紙・電子・紙+電子)の価格。スマホでは本ごとのブロック(中に 3 つの入力を縦に)、
  *   PC 幅では 1 本 1 行の表にする。マークアップは 1 つの <table> で、幅ごとに CSS で組み替える
  * 初期表示はここで描き切る(JS が無くても表は見える)。保存・コピー・追加・編集・削除は src/client/events.client.js(/admin/events.js)が足す。
  * id・class・data-* はクライアントが参照しているので、変えるときは両方を直す。
  * データの形は src/lib/events.ts の EventSummary / EventPriceTable。
  */
 import { html, raw } from "hono/html";
-import type { EventPriceTable, EventSummary, Headline, PriceBookRow, PriceCell } from "../lib/events";
-import { adminNav, type Html, layout, yen } from "./layout";
+import { type EventPriceTable, type EventSummary, type Headline, KINDS, type PriceBookRow, type PriceCell } from "../lib/events";
+import { adminTabs, type Html, layout, pageHead, yen } from "./layout";
 
 const KIND_LABEL = { paper: "紙", ebook: "電子", set: "紙+電子" } as const;
 const WEEKDAY = "日月火水木金土";
 
 const EVENTS_CSS = `
-/* イベントと価格。トーンは POS(生成り地・青のアクセント・角丸 14px)に合わせる */
-:root{--gut:16px}
-.ev-wrap.wrap{padding-bottom:40px}
-.lead{color:var(--muted);font-size:14px}
-.num,.tnum{font-variant-numeric:tabular-nums}
-.err{color:var(--danger);font-size:14px;font-weight:600}
-.err:empty{display:none}
+/* イベントと価格。共通の業務系トーン(白いパネル + 罫線 + 青 1 色)に揃える */
 code.id{font-size:12px;color:var(--muted);word-break:normal}
-.chip.now{background:color-mix(in srgb,var(--ok) 15%,var(--card));color:var(--ok)}
-.chip.now::before{content:"";width:7px;height:7px;border-radius:999px;background:currentColor}
-.chip.ov{background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent)}
-.toast{position:fixed;left:16px;right:16px;bottom:96px;max-width:480px;margin:0 auto;background:var(--fg);color:var(--bg);padding:12px;border-radius:10px;text-align:center;z-index:20}
+/* 「このイベントだけ」の印(events.client.js も span.chip.ov を作る) */
+.chip{display:inline-flex;align-items:center;font-size:11px;font-weight:600;line-height:1;padding:3px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.ov{color:var(--primary);border-color:var(--primary-line);background:var(--primary-soft)}
 .toast.plain{bottom:24px}
-
-/* 入力欄(BASE_CSS は text と email だけなので date と select をここで揃える) */
-.fld{display:grid;gap:4px;min-width:0}
-.fld>label,.fld>.lbl{font-size:14px;font-weight:700}
-.fld .opt{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
-.fld input,.fld select{width:100%}
-input[type=date],select{font:inherit;font-size:16px;min-height:48px;border-radius:var(--btn-radius);border:1.5px solid var(--line);background:var(--card);color:var(--fg);padding:0 12px;min-width:0}
-input[type=date]{appearance:none;-webkit-appearance:none;display:flex;align-items:center}
-input[type=date]:focus,select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
-input[aria-invalid=true]{border-color:var(--danger)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-details.more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--link);list-style:none}
+details.more>summary{cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--link);list-style:none}
 details.more>summary::-webkit-details-marker{display:none}
-details.more>summary::before{content:"▸";font-size:12px;transition:transform .15s}
+details.more>summary::before{content:"▸";font-size:11px;transition:transform .15s}
 details.more[open]>summary::before{transform:rotate(90deg)}
-details.more>summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.hint{font-size:12px;color:var(--muted)}
 
 /* ---------- 一覧 ---------- */
-.evlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-a.ev{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;color:var(--fg);text-decoration:none;padding:14px 14px 14px 16px;min-height:44px;transition:border-color .15s}
-a.ev:hover{border-color:var(--muted)}
-a.ev.current{border-color:color-mix(in srgb,var(--ok) 55%,var(--line));box-shadow:inset 4px 0 0 var(--ok)}
-.ev .name{font-weight:700;font-size:16px;line-height:1.4;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.ev .date{font-size:14px;color:var(--muted)}
-.ev .stats{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--muted)}
-.ev .stats b{color:var(--fg);font-size:14px}
-.ev .hl{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px}
-.ev .hl .hl-book{color:var(--fg);font-weight:600}
-.ev .go{grid-row:1/5;grid-column:2;color:var(--muted);font-size:22px;line-height:1}
-.ev>div{grid-column:1}
-.empty{padding:28px 16px;text-align:center;color:var(--muted)}
-#new-event h2{font-size:17px}
-#new-event .hint{font-size:12px;color:var(--muted)}
-@media (min-width:900px){
-  .evs-page.wrap{max-width:1040px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;column-gap:24px;padding:24px 32px 48px}
-  .evs-page>header{grid-column:1/-1}
-  #new-event{position:sticky;top:16px}
-}
+.evs-cols{display:grid;gap:14px}
+@media (min-width:900px){.evs-cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}#new-event{position:sticky;top:62px}}
+.evlist{list-style:none;margin:0;padding:0}
+.evlist li+li{border-top:1px solid var(--line-soft)}
+a.ev{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;color:var(--fg);text-decoration:none;padding:10px 14px;min-height:44px}
+a.ev:hover{background:var(--hover)}
+a.ev.current{box-shadow:inset 3px 0 0 var(--ok)}
+.ev>div{grid-column:1;min-width:0}
+.ev .name{font-weight:600;line-height:1.4;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.ev .line{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;color:var(--muted)}
+.ev .line b{color:var(--fg);font-weight:600}
+.ev .hl-book{color:var(--fg)}
+.ev .go{grid-row:1/4;grid-column:2;color:var(--muted);font-size:18px;line-height:1}
+#new-event .panel-b>button{justify-self:start}
+@media (max-width:899px){#new-event .panel-b>button{justify-self:stretch}}
 
 /* ---------- 価格表 ---------- */
-.evp.wrap{padding-bottom:112px}
-.evh h1{font-size:22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
-.evh .meta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--muted);align-items:center}
-.evh .meta b{color:var(--fg)}
-#edit-event{margin-top:4px}
-#edit-form{padding-top:8px}
+#edit-form{padding:12px 14px;margin-top:4px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);max-width:560px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);list-style:none;margin:0;padding:0}
-.legend li{display:inline-flex;align-items:center;gap:6px}
-.legend .sw{width:26px;height:16px;border-radius:5px;border:1.5px solid var(--line);background:var(--card)}
-.legend .sw.ov{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);list-style:none;margin:0;padding:0}
+.legend li{display:inline-flex;align-items:center;gap:5px}
+.legend .sw{width:20px;height:12px;border-radius:2px;border:1px solid var(--line);background:var(--panel)}
+.legend .sw.ov{border-color:var(--primary);background:var(--primary-soft)}
 .legend .sw.und{border-style:dashed;border-color:var(--muted)}
-.legend .dot{width:8px;height:8px;border-radius:999px;background:var(--warn)}
+.legend .dot{width:7px;height:7px;border-radius:999px;background:var(--warn)}
+.p-note{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-soft)}
 
-/* スマホ: 本ごとのカード。tr をカード、td を「種類 | 入力」の行にする */
-.ptable{width:100%;border-collapse:separate;border-spacing:0}
+/* スマホ: 本ごとのブロック。tr をブロック、td を「種類 | 入力」の行にする */
+.ptable{width:100%;border-collapse:collapse}
 .ptable thead{display:none}
 .ptable,.ptable tbody,.ptable tr,.ptable th,.ptable td{display:block}
-.ptable tbody{display:grid;gap:12px}
-.ptable tr{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px 14px;display:grid;gap:10px}
+.ptable tr{padding:10px 14px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line-soft)}
+.ptable tbody tr:last-child{border-bottom:0}
 .ptable th{text-align:left;font-weight:400}
 .bk{display:flex;gap:10px;align-items:center;min-width:0}
-.bk img.cover,.bk .nocover{width:40px;padding:0}
+.bk img.cover,.bk .nocover{width:30px;padding:0}
 .bk .t{min-width:0}
-.bk .title{font-weight:700;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.bk .sub{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:2px}
-.bk .chip{font-size:11px;padding:3px 7px}
+.bk .title{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bk .sub{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:0 8px;align-items:center}
 .ci{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:10px;align-items:center}
-.ci>label{font-weight:700;font-size:14px}
-.ci .hint{grid-column:2;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.ci>label{font-weight:600;font-size:13px}
+.ci .hint{grid-column:2;margin-top:3px;line-height:1.4;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
 .field{position:relative;display:flex;align-items:center;min-width:0}
-.field .yen{position:absolute;left:12px;color:var(--muted);font-size:15px;pointer-events:none}
-.field input[type=text]{width:100%;padding:0 46px 0 30px;text-align:right;font-variant-numeric:tabular-nums;font-size:17px}
-.field .reset{position:absolute;right:2px;top:50%;transform:translateY(-50%);min-height:44px;width:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:20px;font-weight:400;border-radius:8px}
+.field .yen{position:absolute;left:10px;color:var(--muted);font-size:var(--ctl-fs);pointer-events:none}
+.field input[type=text]{width:100%;padding:0 40px 0 26px;text-align:right;font-variant-numeric:tabular-nums}
+.field .reset{position:absolute;right:1px;top:50%;transform:translateY(-50%);min-height:0;height:calc(var(--ctl-h) - 2px);width:38px;padding:0;border:0;background:transparent;color:var(--muted);font-size:16px;font-weight:400}
 .field .reset:hover:not(:disabled){color:var(--fg);background:var(--soft)}
 /* セルの状態: inherit(通常価格のまま) / override(このイベントだけの価格) / undecided(通常価格が未定) / none(品目なし) */
-td[data-state=override] .field input{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--card));font-weight:700}
-td[data-state=undecided] .field input,td[data-state=none] .field input{border-style:dashed;border-color:color-mix(in srgb,var(--muted) 60%,var(--line))}
-td.invalid .field input,td.invalid .field input:focus{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)}
+td[data-state=override] .field input{border-color:var(--primary);background:var(--primary-soft);font-weight:700}
+td[data-state=undecided] .field input,td[data-state=none] .field input{border-style:dashed;border-color:#b5bcc6}
+td.invalid .field input,td.invalid .field input:focus{border-color:var(--danger);background:var(--danger-soft);box-shadow:none}
 td.invalid .hint{color:var(--danger);font-weight:600}
 .hint .dirty{display:none;align-items:center;gap:4px;color:var(--warn);font-weight:700}
-.hint .dirty::before{content:"";width:7px;height:7px;border-radius:999px;background:currentColor}
+.hint .dirty::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor}
 td.dirty .hint .dirty{display:inline-flex}
 .vacant{font-size:12px;color:var(--muted)}
 
 /* PC: 1 本 1 行の表 */
 @media (min-width:900px){
-  .evp.wrap{max-width:1040px;padding:24px 32px 120px}
-  .ptable{display:table;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:clip}
+  .ptable{display:table}
   .ptable thead{display:table-header-group}
   .ptable tbody{display:table-row-group}
-  .ptable tr{display:table-row;padding:0;border:0;border-radius:0;background:none}
-  .ptable th,.ptable td{display:table-cell;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  .ptable tr{display:table-row;padding:0;border:0}
+  .ptable th,.ptable td{display:table-cell;padding:8px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
   .ptable tbody tr:last-child>*{border-bottom:0}
-  .ptable thead th{position:sticky;top:0;z-index:1;background:var(--soft);font-size:12px;font-weight:700;color:var(--muted);padding:8px 12px;white-space:nowrap}
+  .ptable thead th{position:sticky;top:47px;z-index:1;background:var(--soft);font-size:12px;font-weight:600;color:var(--muted);padding:6px 12px;white-space:nowrap;border-bottom:1px solid var(--line)}
   .ptable thead th.k{width:23%}
-  .ptable tbody tr:hover{background:color-mix(in srgb,var(--soft) 50%,transparent)}
-  .bk img.cover,.bk .nocover{width:36px}
+  .ptable tbody tr:hover{background:var(--hover)}
+  .bk img.cover,.bk .nocover{width:26px}
   .ci{display:block}
   .ci>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .ci .hint{margin-top:4px}
+  .ci .hint{margin-top:3px}
 }
 
-.sect h2{font-size:16px}
-.sect .row{flex-wrap:wrap;align-items:flex-end}
+.sects{display:grid;gap:14px}
+@media (min-width:900px){.sects{grid-template-columns:1fr 1fr;align-items:start}}
+.sect .row{flex-wrap:wrap;align-items:flex-end;gap:8px}
 .sect .row>.fld{flex:1 1 220px}
-.danger{border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}
-.danger h2{color:var(--danger)}
-@media (min-width:900px){.sects{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+.sect.danger .panel-h h2{color:var(--danger)}
 
-/* 下部の固定バー(保存) */
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.06);padding:10px var(--gut) calc(10px + env(safe-area-inset-bottom))}
-.bar-in{max-width:1040px;margin:0 auto;display:flex;gap:8px;align-items:center}
-#status{flex:1;min-width:0;font-size:13px;line-height:1.4;color:var(--muted);display:flex;align-items:center;gap:6px}
-#status.dirty{color:var(--warn);font-weight:700}
-#status.dirty::before{content:"";flex:none;width:8px;height:8px;border-radius:999px;background:currentColor}
-#status.bad{color:var(--danger);font-weight:700}
-#save{min-width:112px;min-height:48px}
-#revert{min-height:48px;padding:0 12px;font-size:14px}
-@media (min-width:900px){.bar{padding-left:32px;padding-right:32px}#status{font-size:14px}#save{min-width:160px}}
+/* 下の固定バー(保存)。#status の class は events.client.js が丸ごと書き換える */
+#status{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--muted);display:flex;align-items:center;gap:6px}
+#status.dirty{color:var(--warn);font-weight:600}
+#status.dirty::before{content:"";flex:none;width:7px;height:7px;border-radius:999px;background:currentColor}
+#status.bad{color:var(--danger);font-weight:600}
 `;
 
 function head(): Html {
@@ -181,8 +147,9 @@ function fmtNum(n: number | null): string {
 function headlineLine(h: Headline, eventId: string): Html {
   if (!h.book) return html``;
   const p = h.by_event[eventId] ?? h.defaults;
-  const parts = (Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).filter((k) => p[k] !== null).map((k) => `${KIND_LABEL[k]} ${priceLabel(p[k]!)}`);
-  return html`<div class="hl tnum"><span class="hl-book">${h.book.title}</span><span>${parts.length ? parts.join(" · ") : "価格未定"}</span></div>`;
+  // 売る種類(紙+電子 → 電子)の順。paper は売らないので出さない
+  const parts = KINDS.filter((k) => p[k] !== null).map((k) => `${KIND_LABEL[k]} ${priceLabel(p[k]!)}`);
+  return html`<div class="line hl tnum"><span class="hl-book">${h.book.title}</span><span>${parts.length ? parts.join(" · ") : "価格未定"}</span></div>`;
 }
 
 // ---------- 一覧 ----------
@@ -190,11 +157,10 @@ function headlineLine(h: Headline, eventId: string): Html {
 function eventCard(e: EventSummary, h: Headline): Html {
   const range = dateRange(e.starts_on, e.ends_on);
   return html`<li>
-  <a class="card ev${e.is_current ? " current" : ""}" href="/admin/events/${e.id}">
-    <div class="name">${e.name}${e.is_current ? html`<span class="chip now">開催中</span>` : ""}</div>
-    <div class="date tnum">${range ?? "日付なし"}</div>
+  <a class="ev${e.is_current ? " current" : ""}" href="/admin/events/${e.id}">
+    <div class="name">${e.name}${e.is_current ? html`<span class="badge ok">開催中</span>` : ""}</div>
+    <div class="line tnum"><span>${range ?? "日付なし"}</span><span>通常と違う価格 <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span></div>
     ${headlineLine(h, e.id)}
-    <div class="stats tnum"><span>通常と違う価格 <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span></div>
     <span class="go" aria-hidden="true">›</span>
   </a>
 </li>`;
@@ -202,49 +168,53 @@ function eventCard(e: EventSummary, h: Headline): Html {
 
 export function eventsPage(p: { events: EventSummary[]; today: string; headline: Headline }): Html {
   const body = html`
-<div class="wrap stack ev-wrap evs-page" data-page="events">
-  <header class="stack" style="gap:4px">
-    ${adminNav("events")}
-    <h1>イベントと価格</h1>
-    <p class="lead">イベントを選んで、そのイベントだけの価格を入れられます。入れていない品目は通常価格(本のマスタの価格)で売ります。<span class="tnum">今日は ${fmtDate(p.today)}</span></p>
-  </header>
+${adminTabs("events")}
+<main class="adm-main" data-page="events">
+  ${pageHead({
+    title: "イベントと価格",
+    sub: html`<span>入れていない品目は通常価格(本のマスタの価格)で売ります</span><span class="tnum">今日は ${fmtDate(p.today)}</span>`,
+    actions: html`<a class="btn btn-primary" href="#new-event" id="ne-jump">イベントを追加</a>`,
+  })}
+  <div class="evs-cols">
+    <section class="panel" aria-labelledby="list-h">
+      <div class="panel-h"><h2 id="list-h">イベント一覧</h2><span class="aside">${p.events.length} 件</span></div>
+      ${p.events.length === 0
+        ? html`<p class="empty">まだイベントがありません。「イベントを追加」から追加してください。</p>`
+        : html`<ul class="evlist">${p.events.map((e) => eventCard(e, p.headline))}</ul>`}
+    </section>
 
-  <section class="stack" aria-labelledby="list-h">
-    <h2 id="list-h" class="vh">イベント一覧</h2>
-    ${p.events.length === 0
-      ? html`<p class="card empty">まだイベントがありません。右(スマホでは下)のフォームから追加してください。</p>`
-      : html`<ul class="evlist">${p.events.map((e) => eventCard(e, p.headline))}</ul>`}
-  </section>
-
-  <form id="new-event" class="card stack" novalidate aria-labelledby="new-h">
-    <h2 id="new-h">イベントを追加</h2>
-    <div class="fld">
-      <label for="ne-name">名前</label>
-      <input type="text" id="ne-name" name="name" required maxlength="80" autocomplete="off" placeholder="例: 技術書典22">
-    </div>
-    <div class="two">
-      <div class="fld"><label for="ne-starts">開始日<span class="opt">任意</span></label><input type="date" id="ne-starts" name="starts_on"></div>
-      <div class="fld"><label for="ne-ends">終了日<span class="opt">任意</span></label><input type="date" id="ne-ends" name="ends_on"></div>
-    </div>
-    <div class="fld">
-      <label for="ne-copy">価格</label>
-      <select id="ne-copy" name="copy_from">
-        <option value="">通常価格のまま(あとから直せます)</option>
-        ${p.events.map((e) => html`<option value="${e.id}">${e.name} と同じにする(通常と違う価格 ${e.overrides} 件)</option>`)}
-      </select>
-    </div>
-    <details class="more">
-      <summary>ID を指定する</summary>
-      <div class="fld">
-        <label for="ne-id">ID<span class="opt">任意</span></label>
-        <input type="text" id="ne-id" name="id" maxlength="41" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例: tbf22" pattern="[a-z0-9][a-z0-9\\-]{0,40}" aria-describedby="ne-id-hint">
-        <p id="ne-id-hint" class="hint">空欄なら ev-xxxxxx が自動で付きます。小文字の英数字とハイフン、41 文字まで。あとから変えられません。</p>
+    <form id="new-event" class="panel" novalidate aria-labelledby="new-h">
+      <div class="panel-h"><h2 id="new-h">イベントを追加</h2></div>
+      <div class="panel-b">
+        <div class="fld">
+          <label for="ne-name">名前</label>
+          <input type="text" id="ne-name" name="name" required maxlength="80" autocomplete="off" placeholder="例: 技術書典22">
+        </div>
+        <div class="two">
+          <div class="fld"><label for="ne-starts">開始日<span class="opt">任意</span></label><input type="date" id="ne-starts" name="starts_on"></div>
+          <div class="fld"><label for="ne-ends">終了日<span class="opt">任意</span></label><input type="date" id="ne-ends" name="ends_on"></div>
+        </div>
+        <div class="fld">
+          <label for="ne-copy">価格</label>
+          <select id="ne-copy" name="copy_from">
+            <option value="">通常価格のまま(あとから直せます)</option>
+            ${p.events.map((e) => html`<option value="${e.id}">${e.name} と同じにする(通常と違う価格 ${e.overrides} 件)</option>`)}
+          </select>
+        </div>
+        <details class="more">
+          <summary>ID を指定する</summary>
+          <div class="fld">
+            <label for="ne-id">ID<span class="opt">任意</span></label>
+            <input type="text" id="ne-id" name="id" maxlength="41" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例: tbf22" pattern="[a-z0-9][a-z0-9\\-]{0,40}" aria-describedby="ne-id-hint">
+            <p id="ne-id-hint" class="hint">空欄なら ev-xxxxxx が自動で付きます。小文字の英数字とハイフン、41 文字まで。あとから変えられません。</p>
+          </div>
+        </details>
+        <p id="ne-err" class="err" role="alert" aria-live="assertive"></p>
+        <button class="btn-primary" type="submit" id="ne-submit">追加して価格表を開く</button>
       </div>
-    </details>
-    <p id="ne-err" class="err" role="alert" aria-live="assertive"></p>
-    <button class="btn-primary" type="submit" id="ne-submit">追加して価格表を開く</button>
-  </form>
-</div>
+    </form>
+  </div>
+</main>
 <script src="/admin/events.js" defer></script>`;
   return layout({ title: "イベントと価格 | 428lab books", body, head: head() });
 }
@@ -300,7 +270,7 @@ function bookRow(b: PriceBookRow): Html {
       <div class="t">
         <div class="title">${b.title}</div>
         ${b.event_label || b.subtitle
-          ? html`<div class="sub">${b.event_label ? html`<span class="chip">${b.event_label}</span>` : ""}${b.subtitle ? html`<span>${b.subtitle}</span>` : ""}</div>`
+          ? html`<div class="sub">${b.event_label ? html`<span>${b.event_label}</span>` : ""}${b.subtitle ? html`<span>${b.subtitle}</span>` : ""}</div>`
           : ""}
       </div>
     </div>
@@ -313,76 +283,78 @@ export function eventPricesPage(t: EventPriceTable): Html {
   const e = t.event;
   const range = dateRange(e.starts_on, e.ends_on);
   const body = html`
-<div class="wrap stack ev-wrap evp" data-page="prices" data-event="${e.id}" data-has-purchases="${e.has_purchases ? 1 : 0}">
-  <header class="evh stack" style="gap:6px">
-    ${adminNav("events", { back: { href: "/admin/events", label: "イベント一覧" }, posEvent: e.id })}
-    <h1><span id="ev-name">${e.name}</span><span class="chip now" id="ev-now"${e.is_current ? "" : html` hidden`}>開催中</span></h1>
-    <div class="meta tnum">
-      <span id="ev-date">${range ?? "日付なし"}</span>
-      <span>通常と違う価格 <b id="ev-overrides">${e.overrides}</b> 件</span>
-      <span>購入 <b>${e.purchases}</b> 件</span>
-      <code class="id">ID ${e.id}</code>
-    </div>
-    <details class="more" id="edit-event">
-      <summary>名前と日付を直す</summary>
-      <form id="edit-form" class="stack" novalidate>
-        <div class="fld"><label for="ed-name">名前</label><input type="text" id="ed-name" name="name" required maxlength="80" autocomplete="off" value="${e.name}"></div>
-        <div class="two">
-          <div class="fld"><label for="ed-starts">開始日<span class="opt">任意</span></label><input type="date" id="ed-starts" name="starts_on" value="${e.starts_on ?? ""}"></div>
-          <div class="fld"><label for="ed-ends">終了日<span class="opt">任意</span></label><input type="date" id="ed-ends" name="ends_on" value="${e.ends_on ?? ""}"></div>
-        </div>
-        <p class="small muted">日付を空にすると消えます。開始日と終了日の両方が入っていて今日がその間なら「開催中」になり、POS を開いたときに最初に選ばれます。</p>
-        <p id="ed-err" class="err" role="alert" aria-live="assertive"></p>
-        <div class="btns"><button type="submit" class="btn-primary" id="ed-submit">名前と日付を保存</button><button type="button" id="ed-cancel">やめる</button></div>
-      </form>
-    </details>
-  </header>
+${adminTabs("events", { posEvent: e.id })}
+<main class="adm-main has-bar" data-page="prices" data-event="${e.id}" data-has-purchases="${e.has_purchases ? 1 : 0}">
+  ${pageHead({
+    back: { href: "/admin/events", label: "イベント一覧" },
+    title: html`<span id="ev-name">${e.name}</span><span class="badge ok" id="ev-now"${e.is_current ? "" : html` hidden`}>開催中</span>`,
+    sub: html`<span id="ev-date" class="tnum">${range ?? "日付なし"}</span><span>通常と違う価格 <b id="ev-overrides">${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span><code class="id">ID ${e.id}</code>`,
+  })}
+  <details class="more" id="edit-event">
+    <summary>名前と日付を直す</summary>
+    <form id="edit-form" class="stack" novalidate>
+      <div class="fld"><label for="ed-name">名前</label><input type="text" id="ed-name" name="name" required maxlength="80" autocomplete="off" value="${e.name}"></div>
+      <div class="two">
+        <div class="fld"><label for="ed-starts">開始日<span class="opt">任意</span></label><input type="date" id="ed-starts" name="starts_on" value="${e.starts_on ?? ""}"></div>
+        <div class="fld"><label for="ed-ends">終了日<span class="opt">任意</span></label><input type="date" id="ed-ends" name="ends_on" value="${e.ends_on ?? ""}"></div>
+      </div>
+      <p class="hint">日付を空にすると消えます。今日が開始日と終了日の間なら「開催中」になり、POS を開いたときに最初に選ばれます。</p>
+      <p id="ed-err" class="err" role="alert" aria-live="assertive"></p>
+      <div class="btns"><button type="submit" class="btn-primary" id="ed-submit">名前と日付を保存</button><button type="button" id="ed-cancel">やめる</button></div>
+    </form>
+  </details>
 
-  <section class="stack" aria-labelledby="prices-h">
-    <h2 id="prices-h">このイベントの価格</h2>
-    <p class="small muted">空欄の品目は通常価格で売ります(薄い数字が通常価格)。金額を入れた欄だけ、このイベントの価格になります。0 は無料。「品目なし」の欄に入れて保存すると、その品目が作られます(通常価格は未定のまま)。</p>
-    <ul class="legend" aria-label="欄の見方">
-      <li><span class="sw" aria-hidden="true"></span>通常価格のまま</li>
-      <li><span class="sw ov" aria-hidden="true"></span>このイベントだけの価格</li>
-      <li><span class="sw und" aria-hidden="true"></span>未定・品目なし(POS で選べない)</li>
-      <li><span class="dot" aria-hidden="true"></span>未保存</li>
-    </ul>
+  <section class="panel" aria-labelledby="prices-h">
+    <div class="panel-h">
+      <h2 id="prices-h">このイベントの価格</h2>
+      <ul class="legend" aria-label="欄の見方">
+        <li><span class="sw" aria-hidden="true"></span>通常価格のまま</li>
+        <li><span class="sw ov" aria-hidden="true"></span>このイベントだけの価格</li>
+        <li><span class="sw und" aria-hidden="true"></span>未定・品目なし(POS で選べない)</li>
+        <li><span class="dot" aria-hidden="true"></span>未保存</li>
+      </ul>
+    </div>
+    <p class="p-note">空欄は通常価格(薄い数字)で売ります。金額を入れた欄だけこのイベントの価格になります。0 は無料。「品目なし」の欄に入れて保存すると品目が作られます。</p>
     ${t.books.length === 0
-      ? html`<p class="card empty">本がありません。</p>`
+      ? html`<p class="empty">本がありません。</p>`
       : html`<table class="ptable" id="ptable">
-      <thead><tr><th scope="col">本</th>${(["paper", "ebook", "set"] as const).map((k) => html`<th scope="col" class="k">${KIND_LABEL[k]}</th>`)}</tr></thead>
+      <thead><tr><th scope="col">本</th>${KINDS.map((k) => html`<th scope="col" class="k">${KIND_LABEL[k]}</th>`)}</tr></thead>
       <tbody>${t.books.map(bookRow)}</tbody>
     </table>`}
   </section>
 
   <div class="sects">
-    <section class="card stack sect" aria-labelledby="copy-h">
-      <h2 id="copy-h">別のイベントからコピー</h2>
-      <p class="small muted">選んだイベントと同じ価格にします。いま入っている「このイベントだけ」の価格は消えます。</p>
-      ${t.other_events.length === 0
-        ? html`<p class="vacant">コピー元にできるイベントがありません。</p>`
-        : html`<div class="row">
-        <div class="fld"><label for="copy-from">コピー元</label>
-          <select id="copy-from">${t.other_events.map((o) => html`<option value="${o.id}" data-name="${o.name}">${o.name}(通常と違う価格 ${o.overrides} 件)</option>`)}</select>
-        </div>
-        <button type="button" id="copy-run">コピーする</button>
-      </div>`}
-      <p id="copy-err" class="err" role="alert"></p>
+    <section class="panel sect" aria-labelledby="copy-h">
+      <div class="panel-h"><h2 id="copy-h">別のイベントからコピー</h2></div>
+      <div class="panel-b">
+        <p class="hint">選んだイベントと同じ価格にします。いま入っている「このイベントだけ」の価格は消えます。</p>
+        ${t.other_events.length === 0
+          ? html`<p class="vacant">コピー元にできるイベントがありません。</p>`
+          : html`<div class="row">
+          <div class="fld"><label for="copy-from">コピー元</label>
+            <select id="copy-from">${t.other_events.map((o) => html`<option value="${o.id}" data-name="${o.name}">${o.name}(通常と違う価格 ${o.overrides} 件)</option>`)}</select>
+          </div>
+          <button type="button" id="copy-run">コピーする</button>
+        </div>`}
+        <p id="copy-err" class="err" role="alert"></p>
+      </div>
     </section>
 
-    <section class="card stack sect danger" aria-labelledby="del-h">
-      <h2 id="del-h">このイベントを削除</h2>
-      ${e.has_purchases
-        ? html`<p class="small muted" id="del-why">購入の記録(取り消し済みを含む)があるので消せません。集計と購入の履歴がこのイベントを参照しています。</p>`
-        : html`<p class="small muted" id="del-why">イベントと、このイベントの価格を消します。元に戻せません。</p>`}
-      <div><button type="button" class="btn-danger" id="del-run" aria-describedby="del-why"${e.has_purchases ? html` disabled` : ""}>このイベントを削除</button></div>
-      <p id="del-err" class="err" role="alert"></p>
+    <section class="panel sect danger" aria-labelledby="del-h">
+      <div class="panel-h"><h2 id="del-h">このイベントを削除</h2></div>
+      <div class="panel-b">
+        ${e.has_purchases
+          ? html`<p class="hint" id="del-why">購入の記録(取り消し済みを含む)があるので消せません。集計と購入の履歴がこのイベントを参照しています。</p>`
+          : html`<p class="hint" id="del-why">イベントと、このイベントの価格を消します。元に戻せません。</p>`}
+        <div><button type="button" class="btn-danger" id="del-run" aria-describedby="del-why"${e.has_purchases ? html` disabled` : ""}>このイベントを削除</button></div>
+        <p id="del-err" class="err" role="alert"></p>
+      </div>
     </section>
   </div>
-</div>
+</main>
 
-<div class="bar" role="region" aria-label="保存">
-  <div class="bar-in">
+<div class="adm-bar bar" role="region" aria-label="保存">
+  <div class="adm-bar-in">
     <p id="status" role="status" aria-live="polite">変更はありません</p>
     <button type="button" id="revert" hidden>元に戻す</button>
     <button type="button" id="save" class="btn-primary" disabled>保存</button>

@@ -6,10 +6,11 @@
 - Cloudflare Workers(Hono, TypeScript)+ D1 + R2。メールは Resend
 - `/` … 公開面のトップ(旧 books.428lab.net の後継)。新作と既刊一覧、ダウンロードコードの入力欄(`POST /code`)
 - `/book/:id` … 書籍詳細(長い紹介文、出展スペース、紙面サンプル、目次、書いた人たち、正誤情報)。id でも slug でも開ける
-- `/admin` … POS(本番では Cloudflare Access の後ろに置く)。PWA で、通信できないあいだの確定は端末のキューに積んで後で送る。右上のメニュー(≡)から集計・イベントと価格・履歴へ。商品の上の 1 行に「価格はどのイベントのものか」と「価格を直す」リンクが出る
+- `/admin` … POS(本番では Cloudflare Access の後ろに置く)。PWA で、通信できないあいだの確定は端末のキューに積んで後で送る。決済手段のボタン(現金 / PayPay / 後払い / その他)を押すとそのまま確定する(選んでから確定、の 2 段階は無い。間違えたら直後に取り消す)。見た目は業務系(ライト固定、ダークモード無し)。一番上のタブ(レジ / 集計 / 売上入力 / イベントと価格)は管理画面のどのページでも同じ位置にある。商品の上の 1 行に「価格はどのイベントのものか」と「価格を直す」リンクが出る
 - `/admin/purchases/:id` … 購入の再表示(QR をもう一度出す、取り消す)
-- `/admin/report` … イベント別の集計。`/admin/report.csv` で 1 購入 1 品目の CSV
-- `/admin/events` … イベントの追加・修正・削除と、イベントごとの価格表(`/admin/events/:id`)。空欄のセルは通常価格(`data/books.yaml` の `prices`)のまま、入れた値がそのイベントだけの価格になる。別のイベントと同じ価格にすることもできる。API は `/admin/api/events`。管理画面はどのページにも同じナビ(POS / 集計 / イベントと価格)がある
+- `/admin/report` … イベント別の集計。会場(POS)の売上と後から入れた売上を並べ、合計を出す。`/admin/report.csv` で 1 購入 1 品目の CSV(後から入れた分は月ごとに 1 行)
+- `/admin/sales` … 売上の後入力。技術書典のマーケットや後払いなど POS を通らずに売れた分を「イベント × 月 × 品目 × 数量」で入れる(券は出さない)。単価は入れた時点のそのイベントの価格。API は `/admin/api/sales`
+- `/admin/events` … イベントの追加・修正・削除と、イベントごとの価格表(`/admin/events/:id`)。空欄のセルは通常価格(`data/books.yaml` の `prices`)のまま、入れた値がそのイベントだけの価格になる。別のイベントと同じ価格にすることもできる。API は `/admin/api/events`。管理画面はどのページも一番上に同じタブ(レジ / 集計 / 売上入力 / イベントと価格)を固定している
 - `/d/:token?exp&k&sig&b` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る。`b` は買った本の id の手がかりで権限には使わない
 - `/covers/*`、`/samples/*`、`/site/*` … 表紙・紙面サンプル・ロゴやメインビジュアル(公開)。PDF は Worker を通さないと出ない
 - `/assets/*` … 公開面の CSS(`src/styles` を sass でビルドしたもの)、クライアント JS、同梱の Swiper
@@ -48,7 +49,7 @@ npm run typecheck
 
 ## 本のマスタ
 
-[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・既定の価格(紙 / 電子 / セット。イベントごとに変えるときは `/admin/events` で)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。
+[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・既定の価格(紙+電子 `set` / 電子 `ebook`。技術書典に合わせて紙のみは売らない。イベントごとに変えるときは `/admin/events` で)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。
 直したら `node scripts/seed.ts --write` で [scripts/seed.sql](scripts/seed.sql) を作り直し、`--apply --local`(本番は `--apply --remote --yes`)で D1 に流す。何度流しても同じ結果になる。
 
 旧サイト(428lab/books、Astro)の内容は `node scripts/import-astro.ts <クローン先>` で tbf14〜18 の `detail` と購入先リンクに取り込める(価格は触らない)。紙面サンプルは `inbox/samples/<id>/<n>.webp` に集まるので `scripts/upload-pdfs.sh --local samples` で R2 に置く。

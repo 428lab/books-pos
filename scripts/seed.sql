@@ -23,30 +23,33 @@ ON CONFLICT(id) DO UPDATE SET
   is_active = excluded.is_active, sort = excluded.sort;
 
 INSERT INTO variants (id, book_id, kind, price_jpy, is_active) VALUES
-  ('tbf21-paper', 'tbf21', 'paper', 1500, 1),
+  ('tbf21-set', 'tbf21', 'set', 1500, 1),
   ('tbf21-ebook', 'tbf21', 'ebook', 1000, 1),
-  ('tbf21-set', 'tbf21', 'set', NULL, 1),
-  ('tbf20-paper', 'tbf20', 'paper', 1000, 1),
+  ('tbf20-set', 'tbf20', 'set', 1000, 1),
   ('tbf20-ebook', 'tbf20', 'ebook', 500, 1),
-  ('tbf20-set', 'tbf20', 'set', NULL, 1),
-  ('tbf19-paper', 'tbf19', 'paper', 1000, 1),
+  ('tbf19-set', 'tbf19', 'set', 1000, 1),
   ('tbf19-ebook', 'tbf19', 'ebook', 500, 1),
-  ('tbf19-set', 'tbf19', 'set', NULL, 1),
-  ('tbf18-paper', 'tbf18', 'paper', 1000, 1),
+  ('tbf18-set', 'tbf18', 'set', 1000, 1),
   ('tbf18-ebook', 'tbf18', 'ebook', 500, 1),
-  ('tbf18-set', 'tbf18', 'set', NULL, 1),
-  ('tbf17-paper', 'tbf17', 'paper', NULL, 1),
-  ('tbf17-ebook', 'tbf17', 'ebook', NULL, 1),
   ('tbf17-set', 'tbf17', 'set', NULL, 1),
-  ('tbf16-paper', 'tbf16', 'paper', NULL, 1),
-  ('tbf16-ebook', 'tbf16', 'ebook', NULL, 1),
+  ('tbf17-ebook', 'tbf17', 'ebook', NULL, 1),
   ('tbf16-set', 'tbf16', 'set', NULL, 1),
-  ('tbf15-paper', 'tbf15', 'paper', NULL, 1),
-  ('tbf15-ebook', 'tbf15', 'ebook', NULL, 1),
+  ('tbf16-ebook', 'tbf16', 'ebook', NULL, 1),
   ('tbf15-set', 'tbf15', 'set', NULL, 1),
-  ('tbf14-paper', 'tbf14', 'paper', NULL, 1),
-  ('tbf14-ebook', 'tbf14', 'ebook', NULL, 1),
+  ('tbf15-ebook', 'tbf15', 'ebook', NULL, 1),
   ('tbf14-set', 'tbf14', 'set', NULL, 1),
-  ('tbf21-sheet-paper', 'tbf21-sheet', 'paper', 0, 1),
+  ('tbf14-ebook', 'tbf14', 'ebook', NULL, 1),
+  ('tbf21-sheet-set', 'tbf21-sheet', 'set', 0, 1),
   ('tbf21-sheet-ebook', 'tbf21-sheet', 'ebook', 0, 1)
 ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, kind = excluded.kind, price_jpy = excluded.price_jpy, is_active = excluded.is_active;
+
+-- prices に無い種類の品目は無効化する(紙のみの廃止など)。購入記録が参照するので行は消さない
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf21' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf20' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf19' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf18' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf17' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf16' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf15' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf14' AND kind NOT IN ('set', 'ebook');
+UPDATE variants SET is_active = 0 WHERE book_id = 'tbf21-sheet' AND kind NOT IN ('set', 'ebook');

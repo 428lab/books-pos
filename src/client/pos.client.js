@@ -1,5 +1,5 @@
 /* 428lab POS のクライアント。/admin/pos.js として配信される。
- * - 商品グリッド → 決済手段 → 確定 → QR
+ * - 商品グリッド → 決済手段のボタンを押すとそのまま確定 → QR(選んでから確定、の 2 段階にしない)
  * - オフラインキュー: 確定内容はまず IndexedDB に積み、送れたら消す。client_id でサーバー側が重複を弾く
  * - 商品一覧は localStorage にも控え、通信できないときはそれを使う
  * - 価格はイベントごとに違うことがある。品目の event_prices {イベント ID: 価格} に選択中のイベントがあればそれ、無ければ price_jpy(既定)
@@ -101,7 +101,6 @@
     var n = eventDiffCount();
     $('#pn-diff').textContent = n ? '通常と違う価格 ' + n + ' 件' : 'すべて通常価格';
     $('#pn-link').href = href;
-    $('#menu-prices').href = href;
     note.hidden = false;
   }
   function renderEvents() {
@@ -120,11 +119,13 @@
   }
   function renderGrid() {
     var grid = $('#grid'); grid.innerHTML = '';
-    if (!state.catalog || !state.catalog.books.length) { grid.innerHTML = '<p class="empty muted">商品がありません。seed を入れてください。</p>'; return; }
+    if (!state.catalog || !state.catalog.books.length) { grid.innerHTML = '<p class="empty">商品がありません。seed を入れてください。</p>'; return; }
+    // 本ごとの行を 1 つのパネルにまとめる(行は罫線で区切る)
+    var list = document.createElement('div'); list.className = 'grid-in'; grid.appendChild(list);
     state.catalog.books.forEach(function (b) {
-      var card = document.createElement('section'); card.className = 'card book';
+      var card = document.createElement('section'); card.className = 'book';
       card.innerHTML = '<div class="head">' + (b.cover_url ? '<img class="cover" src="' + esc(b.cover_url) + '" alt="">' : '<div class="nocover"></div>')
-        + '<div><h2>' + esc(b.title) + '</h2><p class="muted small">' + esc(b.event_label || '') + '</p></div></div>';
+        + '<div><h2>' + esc(b.title) + '</h2>' + (b.event_label ? '<p class="lbl">' + esc(b.event_label) + '</p>' : '') + '</div></div>';
       var row = document.createElement('div'); row.className = 'variants';
       b.variants.forEach(function (v) {
         var qty = state.cart.get(v.id) || 0;
@@ -143,14 +144,15 @@
         }
         row.appendChild(wrap);
       });
-      card.appendChild(row); grid.appendChild(card);
+      card.appendChild(row); list.appendChild(card);
     });
   }
   function renderBar() {
-    document.querySelectorAll('.pay button').forEach(function (b) { b.classList.toggle('on', b.dataset.pay === state.payment); });
+    var n = count();
+    var ok = !state.busy && n > 0;
+    document.querySelectorAll('.pay button').forEach(function (b) { b.disabled = !ok; });
     $('#sum').textContent = yen(total());
-    $('#count').textContent = count() ? count() + ' 点' : '';
-    $('#confirm').disabled = state.busy || count() === 0;
+    $('#count').textContent = state.busy ? '確定しています…' : n ? n + ' 点 · 決済手段を押すと確定します' : '商品をタップして数量を入れてください';
   }
   function renderNet() {
     var on = navigator.onLine;
@@ -198,8 +200,10 @@
     }
   }
 
-  async function confirmPurchase() {
+  /** 決済手段のボタンから呼ぶ。その手段で即確定する */
+  async function confirmPurchase(method) {
     if (state.busy || count() === 0) return;
+    if (method && PAY[method]) state.payment = method;
     state.busy = true; renderBar();
     var items = []; state.cart.forEach(function (q, id) { items.push({ variant_id: id, quantity: q }); });
     var item = {
@@ -252,7 +256,7 @@
     } finally {
       state.flushing = false;
       await refreshQueue();
-      if (sent) toast(sent + ' 件を送信しました。券は「未送信」の送信済み一覧から表示できます');
+      if (sent) toast(sent + ' 件を送信しました。券は「履歴」の送信済み一覧から表示できます');
     }
   }
 
@@ -297,11 +301,11 @@
   }
   function renderQueuePanel() {
     var box = $('#queue-list'); box.innerHTML = '';
-    if (!state.queue.length) box.innerHTML = '<p class="muted small">未送信の購入はありません。</p>';
+    if (!state.queue.length) box.innerHTML = '<p class="none">未送信の購入はありません。</p>';
     state.queue.slice().sort(function (a, b) { return a.created_at - b.created_at; }).forEach(function (item) {
-      var el = document.createElement('div'); el.className = 'card stack qitem' + (item.status === 'failed' ? ' failed' : '');
-      el.innerHTML = '<div><b>' + yen(item.summary.total_jpy) + '</b> <span class="muted small">' + PAY[item.summary.payment_method] + ' / ' + timeJa(item.created_at) + '</span></div>'
-        + '<ul class="small" style="margin:0;padding-left:18px">' + item.summary.lines.map(function (l) { return '<li>' + esc(l.label) + ' × ' + l.quantity + '</li>'; }).join('') + '</ul>'
+      var el = document.createElement('div'); el.className = 'qitem' + (item.status === 'failed' ? ' failed' : '');
+      el.innerHTML = '<div class="q-top"><b>' + yen(item.summary.total_jpy) + '</b> <span class="muted small">' + PAY[item.summary.payment_method] + ' / ' + timeJa(item.created_at) + '</span></div>'
+        + '<ul>' + item.summary.lines.map(function (l) { return '<li>' + esc(l.label) + ' × ' + l.quantity + '</li>'; }).join('') + '</ul>'
         + (item.error ? '<p class="small ' + (item.status === 'failed' ? 'err' : 'muted') + '">' + esc(item.error) + '</p>' : '')
         + '<div class="actions"><button type="button" data-act="retry">再送する</button><button type="button" class="btn-danger" data-act="drop">削除</button></div>';
       el.querySelector('[data-act=retry]').onclick = async function () { item.status = 'pending'; item.error = null; await queuePut(item); await flushQueue(true); };
@@ -310,18 +314,17 @@
     });
     var sent = recentSent();
     var sbox = $('#sent-list'); sbox.innerHTML = '';
-    if (!sent.length) sbox.innerHTML = '<p class="muted small">まだありません。</p>';
+    if (!sent.length) sbox.innerHTML = '<p class="none">まだありません。</p>';
     sent.slice(0, 10).forEach(function (s) {
-      var a = document.createElement('a'); a.className = 'btn sent'; a.href = '/admin/purchases/' + encodeURIComponent(s.purchase_id);
-      a.innerHTML = '<span>' + yen(s.total_jpy) + ' <span class="muted small">' + PAY[s.payment_method] + ' / ' + timeJa(s.at) + '</span></span><span class="small">' + (s.has_ticket ? 'QR を表示' : '券なし') + '</span>';
+      var a = document.createElement('a'); a.className = 'sent'; a.href = '/admin/purchases/' + encodeURIComponent(s.purchase_id);
+      a.innerHTML = '<span><b>' + yen(s.total_jpy) + '</b> <span class="muted small">' + PAY[s.payment_method] + ' / ' + timeJa(s.at) + '</span></span><span class="go">' + (s.has_ticket ? 'QR を表示 ›' : '券なし ›') + '</span>';
       sbox.appendChild(a);
     });
   }
 
   // ---------- 起動 ----------
   async function init() {
-    document.querySelectorAll('.pay button').forEach(function (b) { b.onclick = function () { state.payment = b.dataset.pay; renderBar(); }; });
-    $('#confirm').onclick = confirmPurchase;
+    document.querySelectorAll('.pay button').forEach(function (b) { b.onclick = function () { confirmPurchase(b.dataset.pay); }; });
     $('#ov-next').onclick = function () { $('#overlay').hidden = true; };
     $('#ov-void').onclick = voidLast;
     $('#ov-copy').onclick = function () {
@@ -329,9 +332,6 @@
       if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('URL をコピーしました'); });
     };
     $('#queue-btn').onclick = function () { renderQueuePanel(); $('#queue-panel').hidden = false; };
-    $('#menu-history').onclick = function (ev) { ev.preventDefault(); $('#menu').open = false; renderQueuePanel(); $('#queue-panel').hidden = false; };
-    // メニュー(≡)は外側を押したら閉じる
-    document.addEventListener('click', function (ev) { var m = $('#menu'); if (m && m.open && !m.contains(ev.target)) m.open = false; });
     $('#queue-close').onclick = function () { $('#queue-panel').hidden = true; };
     $('#queue-flush').onclick = function () { flushQueue(true); };
     window.addEventListener('online', function () { renderNet(); flushQueue(false); });

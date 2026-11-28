@@ -72,13 +72,13 @@ describe("イベントの管理 /admin/api/events", () => {
 
   it("購入の記録があるイベントは消せない。無ければ価格ごと消える", async () => {
     await api("POST", "/admin/api/events", { id: "tmp", name: "一時", copy_from: "ev1" });
-    await api("PUT", "/admin/api/events/tmp/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 1200 }] });
+    await api("PUT", "/admin/api/events/tmp/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 1200 }] });
     expect((await api("DELETE", "/admin/api/events/tmp")).status).toBe(200);
     expect((await api("GET", "/admin/api/events/tmp/prices")).status).toBe(404);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM event_prices").first<{ n: number }>();
     expect(n!.n).toBe(0);
 
-    const made = await purchase("ev1", [{ variant_id: "tbf21-paper", quantity: 1 }]);
+    const made = await purchase("ev1", [{ variant_id: "tbf21-set", quantity: 1 }]);
     expect(made.status).toBe(201);
     const res = await api("DELETE", "/admin/api/events/ev1");
     expect(res.status).toBe(409);
@@ -96,108 +96,108 @@ describe("イベントの管理 /admin/api/events", () => {
 });
 
 describe("イベントごとの価格 /admin/api/events/:id/prices", () => {
-  it("価格表は本 × 3 種類。品目が無い種類は variant_id が null", async () => {
+  it("価格表は本 × 2 種類(紙+電子 → 電子)。品目が無い種類は variant_id が null。無効な紙のみは出ない", async () => {
+    await env.DB.prepare("DELETE FROM variants WHERE id = 'tbf20-set'").run();
     const t = (await json<{ table: Table }>(await api("GET", "/admin/api/events/ev1/prices"))).table;
     expect(t.event.id).toBe("ev1");
     expect(t.books.map((b) => b.id)).toEqual(["tbf21", "tbf20"]);
-    expect(cell(t, "tbf21", "paper")).toEqual({ kind: "paper", variant_id: "tbf21-paper", default_price_jpy: 1500, price_jpy: null, effective_price_jpy: 1500 });
-    expect(cell(t, "tbf21", "set")).toMatchObject({ variant_id: "tbf21-set", default_price_jpy: null, price_jpy: null, effective_price_jpy: null });
+    expect(t.books[0]!.cells.map((c) => c.kind)).toEqual(["set", "ebook"]);
+    expect(cell(t, "tbf21", "set")).toEqual({ kind: "set", variant_id: "tbf21-set", default_price_jpy: 1500, price_jpy: null, effective_price_jpy: 1500 });
+    expect(cell(t, "tbf21", "ebook")).toMatchObject({ variant_id: "tbf21-ebook", default_price_jpy: 1000, effective_price_jpy: 1000 });
     expect(cell(t, "tbf20", "set")).toMatchObject({ variant_id: null, default_price_jpy: null, effective_price_jpy: null });
     expect(t.other_events).toEqual([]);
   });
 
   it("上書きを入れると POS の商品一覧と購入の価格がそのイベントだけ変わる", async () => {
+    await env.DB.prepare("DELETE FROM variants WHERE id = 'tbf20-set'").run(); // 品目が無い組み合わせを作る
     const put = await api("PUT", "/admin/api/events/ev1/prices", {
       prices: [
-        { book_id: "tbf21", kind: "paper", price_jpy: 1200 }, // 既定 1500 を上書き
-        { book_id: "tbf21", kind: "set", price_jpy: "2,000" }, // 既定 null(未定)に価格を付ける。文字列の桁区切りも受ける
-        { book_id: "tbf20", kind: "set", price_jpy: 1300 }, // 品目が無いので作られる
-        { book_id: "tbf20", kind: "paper", price_jpy: null }, // 上書き無し = 既定のまま
+        { book_id: "tbf21", kind: "set", price_jpy: 1200 }, // 通常 1500 をこのイベントだけ 1200 に
+        { book_id: "tbf20", kind: "set", price_jpy: "1,300" }, // 品目が無いので作られる。文字列の桁区切りも受ける
+        { book_id: "tbf21", kind: "ebook", price_jpy: null }, // 上書き無し = 通常のまま
       ],
     });
     expect(put.status).toBe(200);
     const t = (await json<{ table: Table }>(put)).table;
-    expect(t.event.overrides).toBe(3);
-    expect(cell(t, "tbf21", "paper")).toMatchObject({ price_jpy: 1200, effective_price_jpy: 1200, default_price_jpy: 1500 });
-    expect(cell(t, "tbf21", "set")).toMatchObject({ price_jpy: 2000, effective_price_jpy: 2000 });
+    expect(t.event.overrides).toBe(2);
+    expect(cell(t, "tbf21", "set")).toMatchObject({ price_jpy: 1200, effective_price_jpy: 1200, default_price_jpy: 1500 });
     expect(cell(t, "tbf20", "set")).toMatchObject({ variant_id: "tbf20-set", price_jpy: 1300, default_price_jpy: null });
-    expect(cell(t, "tbf20", "paper")).toMatchObject({ price_jpy: null, effective_price_jpy: 1000 });
+    expect(cell(t, "tbf21", "ebook")).toMatchObject({ price_jpy: null, effective_price_jpy: 1000 });
 
-    // 既定(variants)は変わっていない
-    const v = await env.DB.prepare("SELECT price_jpy FROM variants WHERE id = 'tbf21-paper'").first<{ price_jpy: number }>();
+    // 通常価格(variants)は変わっていない
+    const v = await env.DB.prepare("SELECT price_jpy FROM variants WHERE id = 'tbf21-set'").first<{ price_jpy: number }>();
     expect(v!.price_jpy).toBe(1500);
 
-    // POS の商品一覧には既定と {イベント: 価格} の両方が載る
+    // POS の商品一覧には通常価格と {イベント: 価格} の両方が載る
     const cat = await json<{ books: { id: string; variants: { id: string; price_jpy: number | null; event_prices: Record<string, number> }[] }[] }>(
       await api("GET", "/admin/api/catalog"),
     );
     const tbf21 = cat.books.find((b) => b.id === "tbf21")!;
-    expect(tbf21.variants.find((x) => x.id === "tbf21-paper")).toMatchObject({ price_jpy: 1500, event_prices: { ev1: 1200 } });
+    expect(tbf21.variants.find((x) => x.id === "tbf21-set")).toMatchObject({ price_jpy: 1500, event_prices: { ev1: 1200 } });
     expect(tbf21.variants.find((x) => x.id === "tbf21-ebook")).toMatchObject({ price_jpy: 1000, event_prices: {} });
     expect(cat.books.find((b) => b.id === "tbf20")!.variants.map((x) => x.id)).toContain("tbf20-set");
 
-    // ev1 での購入はイベントの価格、別のイベントでは既定の価格
+    // ev1 での購入はイベントの価格、別のイベントでは通常価格
     const a = await purchase("ev1", [
-      { variant_id: "tbf21-paper", quantity: 2 },
-      { variant_id: "tbf21-set", quantity: 1 },
+      { variant_id: "tbf21-set", quantity: 2 },
       { variant_id: "tbf20-set", quantity: 1 },
     ]);
     expect(a.status).toBe(201);
-    expect((await json<{ total_jpy: number }>(a)).total_jpy).toBe(1200 * 2 + 2000 + 1300);
+    expect((await json<{ total_jpy: number }>(a)).total_jpy).toBe(1200 * 2 + 1300);
     const rows = await env.DB.prepare("SELECT variant_id, unit_price_jpy FROM purchase_items ORDER BY variant_id").all<{ variant_id: string; unit_price_jpy: number }>();
     expect(rows.results).toEqual([
       { variant_id: "tbf20-set", unit_price_jpy: 1300 },
-      { variant_id: "tbf21-paper", unit_price_jpy: 1200 },
-      { variant_id: "tbf21-set", unit_price_jpy: 2000 },
+      { variant_id: "tbf21-set", unit_price_jpy: 1200 },
     ]);
 
     await api("POST", "/admin/api/events", { id: "ev2", name: "別のイベント" });
-    const b = await purchase("ev2", [{ variant_id: "tbf21-paper", quantity: 1 }]);
+    const b = await purchase("ev2", [{ variant_id: "tbf21-set", quantity: 1 }]);
     expect((await json<{ total_jpy: number }>(b)).total_jpy).toBe(1500);
-    const c = await purchase("ev2", [{ variant_id: "tbf21-set", quantity: 1 }]);
+    const c = await purchase("ev2", [{ variant_id: "tbf20-set", quantity: 1 }]);
     expect(c.status).toBe(400);
     expect((await json<{ error: string }>(c)).error).toContain("価格が未定");
   });
 
-  it("null を入れると上書きが消えて既定に戻る", async () => {
-    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 1200 }] });
-    const t = (await json<{ table: Table }>(await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: "" }] }))).table;
+  it("null を入れると上書きが消えて通常価格に戻る", async () => {
+    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 1200 }] });
+    const t = (await json<{ table: Table }>(await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: "" }] }))).table;
     expect(t.event.overrides).toBe(0);
-    expect(cell(t, "tbf21", "paper")).toMatchObject({ price_jpy: null, effective_price_jpy: 1500 });
+    expect(cell(t, "tbf21", "set")).toMatchObject({ price_jpy: null, effective_price_jpy: 1500 });
   });
 
-  it("不正な価格・知らない本・重複は弾き、何も書かない", async () => {
+  it("不正な価格・知らない本・売らない種類(紙のみ)・重複は弾き、何も書かない", async () => {
     for (const prices of [
-      [{ book_id: "tbf21", kind: "paper", price_jpy: -1 }],
-      [{ book_id: "tbf21", kind: "paper", price_jpy: 12.5 }],
-      [{ book_id: "tbf21", kind: "paper", price_jpy: "abc" }],
+      [{ book_id: "tbf21", kind: "set", price_jpy: -1 }],
+      [{ book_id: "tbf21", kind: "set", price_jpy: 12.5 }],
+      [{ book_id: "tbf21", kind: "set", price_jpy: "abc" }],
       [{ book_id: "tbf21", kind: "poster", price_jpy: 100 }],
-      [{ book_id: "tbf21", kind: "paper", price_jpy: 100 }, { book_id: "tbf21", kind: "paper", price_jpy: 200 }],
+      [{ book_id: "tbf21", kind: "paper", price_jpy: 100 }], // 紙のみは売らない
+      [{ book_id: "tbf21", kind: "set", price_jpy: 100 }, { book_id: "tbf21", kind: "set", price_jpy: 200 }],
     ]) {
       expect((await api("PUT", "/admin/api/events/ev1/prices", { prices })).status).toBe(400);
     }
-    expect((await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "nope", kind: "paper", price_jpy: 100 }] })).status).toBe(404);
+    expect((await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "nope", kind: "set", price_jpy: 100 }] })).status).toBe(404);
     expect((await api("PUT", "/admin/api/events/ev1/prices", { prices: "x" })).status).toBe(400);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM event_prices").first<{ n: number }>();
     expect(n!.n).toBe(0);
   });
 
   it("別のイベントから価格をコピーできる(作るときも、あとからも)", async () => {
-    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 1200 }, { book_id: "tbf21", kind: "set", price_jpy: 2000 }] });
+    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 1200 }, { book_id: "tbf21", kind: "ebook", price_jpy: 900 }] });
     const made = await api("POST", "/admin/api/events", { id: "ev2", name: "コピーして作る", copy_from: "ev1" });
     expect(made.status).toBe(201);
     expect((await json<{ event: Ev }>(made)).event.overrides).toBe(2);
     let t = (await json<{ table: Table }>(await api("GET", "/admin/api/events/ev2/prices"))).table;
-    expect(cell(t, "tbf21", "paper").price_jpy).toBe(1200);
+    expect(cell(t, "tbf21", "set").price_jpy).toBe(1200);
     expect(t.other_events.map((e) => e.id)).toEqual(["ev1"]);
 
     // ev2 を別の値にしてから ev1 を写し直すと、ev1 と同じになる(ev2 だけにあった上書きは消える)
-    await api("PUT", "/admin/api/events/ev2/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 999 }, { book_id: "tbf20", kind: "ebook", price_jpy: 400 }] });
+    await api("PUT", "/admin/api/events/ev2/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 999 }, { book_id: "tbf20", kind: "ebook", price_jpy: 400 }] });
     const copied = await api("POST", "/admin/api/events/ev2/prices/copy", { from: "ev1" });
     expect(copied.status).toBe(200);
     t = (await json<{ table: Table }>(copied)).table;
     expect(t.event.overrides).toBe(2);
-    expect(cell(t, "tbf21", "paper").price_jpy).toBe(1200);
+    expect(cell(t, "tbf21", "set").price_jpy).toBe(1200);
     expect(cell(t, "tbf20", "ebook").price_jpy).toBeNull();
 
     expect((await api("POST", "/admin/api/events/ev2/prices/copy", { from: "ev2" })).status).toBe(400);
@@ -220,9 +220,9 @@ describe("画面 /admin/events", () => {
   });
 
   it("一覧には新刊のそのイベントでの価格が載り、価格表からの POS リンクは同じイベントを選ぶ", async () => {
-    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 1200 }] });
+    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "set", price_jpy: 1200 }] });
     const list = await (await app.request("/admin/events", { method: "GET" }, env)).text();
-    expect(list).toContain("紙 ¥1,200 · 電子 ¥1,000");
+    expect(list).toContain("紙+電子 ¥1,200 · 電子 ¥1,000");
     expect(list).toContain("通常と違う価格 <b>1</b> 件");
     const page = await (await app.request("/admin/events/ev1", { method: "GET" }, env)).text();
     expect(page).toContain('href="/admin?event=ev1"');
@@ -230,16 +230,17 @@ describe("画面 /admin/events", () => {
     expect(page).not.toContain("既定");
   });
 
-  it("管理画面にはどこからでも同じ行き先が出る(POS はメニュー)", async () => {
+  it("管理画面はどのページも一番上に同じタブ(レジ / 集計 / 売上入力 / イベントと価格)が出る", async () => {
     const pos = await (await app.request("/admin", { method: "GET" }, env)).text();
-    expect(pos).toContain('id="menu-prices"');
-    expect(pos).toContain('href="/admin/events"');
-    expect(pos).toContain('href="/admin/report"');
-    for (const path of ["/admin/report", "/admin/events"]) {
+    expect(pos).toContain('id="pn-link"'); // 商品の上の「価格を直す」
+    for (const path of ["/admin", "/admin/report", "/admin/sales", "/admin/events", "/admin/events/ev1"]) {
       const html = await (await app.request(path, { method: "GET" }, env)).text();
-      expect(html).toContain('class="adm-nav"');
+      expect(html).toContain('class="adm-tabs"');
       expect(html).toContain('href="/admin/events"');
       expect(html).toContain('href="/admin/report"');
+      expect(html).toContain('href="/admin/sales"');
+      expect(html).toMatch(/<a href="\/admin(\?event=ev1)?"[^>]*>レジ<\/a>/);
     }
+    expect(pos).toMatch(/<a href="\/admin" aria-current="page">レジ<\/a>/);
   });
 });

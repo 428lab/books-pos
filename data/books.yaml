@@ -3,7 +3,8 @@
 #   node scripts/seed.ts --apply --local  # ローカル D1 に流す(--remote で本番)
 # 出どころ: tbf18〜21 は ~/Project/techbookfest-21-oshinagaki/books.yaml(タイトル・紹介文・確定価格)、
 #           tbf14〜19 の PDF と表紙は ~/Project/techbookfest-qr。
-# prices に無い種類のバリアントは作らない。null は価格未定(POS で選べない)。0 は無償配布。
+# 品目は技術書典に合わせて「紙+電子(set)」と「電子(ebook)」の 2 種類(2026-11-28 に紙のみを廃止。紙+電子の価格は以前の紙の価格)。
+# prices に無い種類の品目は作らず、既にあれば無効化する(過去の購入記録のため行は消さない)。null は価格未定(POS で選べない)。0 は無償配布。
 
 events:
   - id: tbf21
@@ -22,7 +23,7 @@ books:
     cover: covers/tbf21.png
     pdf: pdf/tbf21.pdf
     description: Bluesky チームに聞く atproto の設計判断、紙とペンで届ける Nostr、AI エージェント時代のプロトコル構想まで。2004 年の mixi から 2026 年までをたどる「分散型SNS年表」も出典付きで収録。
-    prices: { paper: 1500, ebook: 1000, set: null }
+    prices: { set: 1500, ebook: 1000 }
     sort: 21
 
   - id: tbf20
@@ -34,7 +35,7 @@ books:
     cover: covers/tbf20.png
     pdf: pdf/tbf20.pdf
     description: Nostr リレー strfry のインデクス戦略、Bluesky クライアントを作って考えた「意味を剥がす」、LLM にデスクトップアプリを作らせる話。技術寄りの 3 本。
-    prices: { paper: 1000, ebook: 500, set: null }
+    prices: { set: 1000, ebook: 500 }
     sort: 20
 
   - id: tbf19
@@ -46,7 +47,7 @@ books:
     cover: covers/tbf19.png
     pdf: pdf/tbf19.pdf
     description: 応用編。NixOS と strfry で建てる Nostr リレー、Nostr イベントの DB 設計、AT Protocol を拡張した自作アプリ、分散型投稿ツール UniPoster、Concrnt 入門。
-    prices: { paper: 1000, ebook: 500, set: null }
+    prices: { set: 1000, ebook: 500 }
     sort: 19
 
   - id: tbf18
@@ -58,7 +59,7 @@ books:
     cover: covers/tbf18.png
     pdf: pdf/tbf18.pdf
     description: Nostr・Bluesky・Concrnt のガイドブック。メタクソ化と分散型プラットフォーム、NIP-01 を読む、OpenSats 申請記、Nostrasia 2025 開催記など 16 本。
-    prices: { paper: 1000, ebook: 500, set: null }
+    prices: { set: 1000, ebook: 500 }
     sort: 18
     detail:
       long_description: |-
@@ -224,7 +225,7 @@ books:
     event_no: 17
     cover: covers/tbf17.jpg
     pdf: pdf/tbf17.pdf
-    prices: { paper: null, ebook: null, set: null }
+    prices: { set: null, ebook: null }
     sort: 17
     detail:
       long_description: |-
@@ -382,7 +383,7 @@ books:
     event_no: 16
     cover: covers/tbf16.jpg
     pdf: pdf/tbf16.pdf
-    prices: { paper: null, ebook: null, set: null }
+    prices: { set: null, ebook: null }
     sort: 16
     detail:
       long_description: |-
@@ -633,7 +634,7 @@ books:
     event_no: 15
     cover: covers/tbf15.jpg
     pdf: pdf/tbf15.pdf
-    prices: { paper: null, ebook: null, set: null }
+    prices: { set: null, ebook: null }
     sort: 15
     detail:
       long_description: |-
@@ -799,7 +800,7 @@ books:
     event_no: 14
     cover: covers/tbf14.jpg
     pdf: pdf/tbf14.pdf
-    prices: { paper: null, ebook: null, set: null }
+    prices: { set: null, ebook: null }
     sort: 14
     detail:
       long_description: |-
@@ -1116,5 +1117,5 @@ books:
     event_no: 21
     published_on: 2026-11-23
     pdf: pdf/tbf21-sheet.pdf
-    prices: { paper: 0, ebook: 0 }
+    prices: { set: 0, ebook: 0 }
     sort: 1

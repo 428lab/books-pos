@@ -85,10 +85,13 @@ function newBook(b: CatalogBook): Html {
     <div class="c-new-detail">
       <h3 class="c-new-title">${bookTitleHtml(b)}</h3>
       ${(b.detail.spaces ?? []).map((s) => html`<dl class="c-new-event"><dt>${s.event}</dt><dd>${s.space}</dd></dl>`)}
-      ${p.paper !== null ? html`<dl class="c-new-price"><dt>頒布価格：</dt><dd>${priceJa(p.paper)}</dd></dl>` : ""}
+      ${p.set !== null
+        ? html`<dl class="c-new-price"><dt>紙＋電子版：</dt><dd>${priceJa(p.set)}</dd></dl>`
+        : p.paper !== null
+          ? html`<dl class="c-new-price"><dt>頒布価格：</dt><dd>${priceJa(p.paper)}</dd></dl>`
+          : ""}
       <div class="c-new-digital">
         ${p.ebook !== null ? html`<dl class="c-new-digital__price"><dt>電子版：</dt><dd>${priceJa(p.ebook)}</dd></dl>` : ""}
-        ${p.set !== null ? html`<dl class="c-new-digital__price"><dt>電子版＋紙：</dt><dd>${priceJa(p.set)}</dd></dl>` : ""}
       </div>
       ${b.market_url || b.booth_url
         ? html`<div class="c-new-online">
