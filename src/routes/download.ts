@@ -73,7 +73,8 @@ app.post("/:token/files/:bookId", async (c) => {
   const books = await listDownloadableBooks(c.env.DB, r.ticket.id, r.ticket.purchase_id);
   const book = books.find((b) => b.id === bookId);
   if (!book) return c.text("この券では受け取れない本です", 404);
-  if (book.downloaded >= r.ticket.max_downloads_per_book) {
+  // max_downloads_per_book が 0 の券は回数無制限(コマンド発行の見本誌など)
+  if (r.ticket.max_downloads_per_book > 0 && book.downloaded >= r.ticket.max_downloads_per_book) {
     return c.text(`ダウンロード回数の上限(${r.ticket.max_downloads_per_book} 回)に達しました`, 429);
   }
   if (!book.pdf_key) return c.text("ファイルがまだ用意されていません", 404);

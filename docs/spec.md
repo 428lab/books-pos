@@ -14,7 +14,7 @@
 | 項目 | 決定 |
 |---|---|
 | 基盤 | Cloudflare Workers(Hono, TypeScript)+ D1 + R2。メール送信は Resend |
-| 公開ホスト | 第 1 段階は `*.workers.dev`。428lab.net の DNS を Cloudflare に移管したあと `books.428lab.net` をカスタムドメインに割り当てる |
+| 公開ホスト | `books.428lab.net`(2026-11-28 に接続。`wrangler.jsonc` の `routes`)。`books.shino3.workers.dev` は動作確認用と発行済みの券の宛先として残す |
 | 購入者の紐づけ | 第 1 段階は券と期限のみ。URL は最初から購入 ID ベースにし、第 2 段階でメール紐づけ(claim)を足す |
 | 券の期限 | 購入から 365 日。再発行で延長できる |
 | オフライン | オンライン前提。POS の購入記録だけはオフラインでも溜められる PWA にする。QR 発行には通信が要る |
@@ -76,6 +76,8 @@ sig = base64url( HMAC-SHA256( keys[keyId], token + "|" + exp ) ) の先頭 22 �
 - **署名だけで完結させず、必ず DB を引く**。署名は偽造を防ぎ、DB は失効(`revoked_at`)と回数制限を可能にする。
 - 検証の順番: 形式 → `exp > now` → 署名(定数時間比較)→ `tokens` にあり失効していない → 購入が存在 → ページ表示。
 - ファイル取得は `POST /d/{token}/files/{bookId}`。同じ検証に加えて `downloads` の件数が `max_downloads_per_book` 未満なら、R2 から `Content-Disposition: attachment` でストリームする。PDF は 24〜89 MB あるので、バッファせずストリームで返す。
+- `tokens.max_downloads_per_book` が 0 の券は回数無制限(2026-11-28 追加)。POS は常に既定値(5)で発行し、無制限はコマンド発行(下記)だけが使う。購入者ページでは残り回数を出さない。
+- **コマンドでの発行**(2026-11-28 追加): 見本誌・寄贈・サポート対応など POS を通さない配布は `scripts/issue-ticket.ts` で券を作る。価格 0 の「その他」の購入(`created_by` は `cli:<ユーザー>`)として記録し、期限(日数か日付)・本ごとの回数(0 で無制限)・渡す本を指定できる。URL と QR(PNG / SVG)とメモを `tickets/`(コミットしない)に出す。署名は Worker と同じ式で、鍵はローカルが `.dev.vars`、本番が `.secrets/signing-production.env`(secret と同じ値。コミットしない)。取り消しは POS の購入の再表示から。印刷して配るときは `scripts/print-tickets.ts` が A4 に 8 枚(表紙・QR・URL・コード・期限)を並べた PDF を作る。
 - 券の URL が漏れた場合の止め方: 管理画面で `revoked_at` を入れる(即時)。回数上限(本ごと 5 回)。再発行して旧券を失効。第 2 段階でメール紐づけ。
 
 ## POS の流れ
@@ -96,7 +98,7 @@ Access を設定し終える前にデプロイすると POS が誰でも開け�
 - 購入の記録者(`purchases.created_by`)は検証済みの JWT のメールアドレス。クライアントが送ってくる `Cf-Access-Authenticated-User-Email` ヘッダは信じない。
 - 公開鍵は 1 時間使い回し、知らない `kid` が来たら 60 秒以上空けて取り直す。取れないときは 503 で通さない。
 - ローカルは `.dev.vars` の `ADMIN_AUTH_DISABLED=1` で確認を外す。効くのは localhost と LAN の IP(10/8、172.16/12、192.168/16)で開いたときだけで、本番のホスト名では値が入っていても開かない。
-- `workers_dev: true`、`preview_urls: false`(版ごとのプレビュー URL は出さない)。
+- 公開ホストは `books.428lab.net`(`routes`。旧サイト向きの CNAME が残っているので Custom Domain ではなくルート)。`workers_dev: true` も残し、`preview_urls: false`(版ごとのプレビュー URL は出さない)。
 - Access 側の設定(Zero Trust のチーム作成、`/admin` を対象にしたアプリ、許可するメールアドレス)は Shino3 さんがダッシュボードで行う。手順は README の「管理画面を開く」。
 
 ## 購入者ページ
@@ -134,14 +136,14 @@ Access を設定し終える前にデプロイすると POS が誰でも開け�
 
 ## 第 1 段階でやらないこと
 
-購入者のアカウントとログイン、決済サービスとの連携、紙の在庫管理、sales-aggregator への自動連携、`books.428lab.net` 本番ドメイン(DNS 移管後)、漏洩検知の通知。
+購入者のアカウントとログイン、決済サービスとの連携、紙の在庫管理、sales-aggregator への自動連携、漏洩検知の通知。(`books.428lab.net` も当初はここに入れていたが、2026-11-28 に接続した)
 
 ## 第 2 段階(URL は変えずに足せるように作る)
 
 - メール紐づけ(claim): 購入者がメールアドレスを入れ、確認リンクを踏んだら `tokens.claimed_email` に入れる。以降のダウンロードはそのメール経由のリンクか、確認時のブラウザだけに絞る。紐づけ後の生の券は無効化できる。
 - 紐づけ前に複数の端末からアクセスがあったら管理者に通知。
 - 鍵ローテーションの運用手順。
-- `books.428lab.net` への切り替え。
+- (済)`books.428lab.net` への切り替え(2026-11-28)。
 
 ## 実装の順番
 
@@ -158,4 +160,4 @@ Access を設定し終える前にデプロイすると POS が誰でも開け�
 
 - 既刊の配布は `techbookfest-qr` の Dropbox 共有リンク + QR で、全員同じ URL のため漏れたら誰でも落とせ、期限も効いていなかった。本仕様はこれの置き換え。
 - `sales-aggregator`(Next.js + Firestore)は月次の集計アプリで 1 件ずつの購入は持たない。POS は別に作る。
-- `books.428lab.net` は未使用。確認時点で 428lab.net のネームサーバーが お名前.com の失効用(`dns1.onamae-expired.com`)のままで、全ホストがパーキングに向いていた。更新は 2026-11-21 に済んでいる。ネームサーバーの復旧は Shino3 さんがレジストラ側で行う。
+- `books.428lab.net` は未使用。確認時点で 428lab.net のネームサーバーが お名前.com の失効用(`dns1.onamae-expired.com`)のままで、全ホストがパーキングに向いていた。更新は 2026-11-21 に済んでいる。ネームサーバーの復旧は Shino3 さんがレジストラ側で行う。2026-11-27 に復旧し、11-28 に Worker を接続した。

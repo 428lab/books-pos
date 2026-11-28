@@ -33,7 +33,8 @@ export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; tic
     ${books.length === 0 ? html`<p class="p-buyer-empty">この券で落とせる電子版はありません。</p>` : ""}
     <ul class="p-buyer-list">
       ${books.map((b) => {
-        const remaining = Math.max(0, ticket.max_downloads_per_book - b.downloaded);
+        const unlimited = ticket.max_downloads_per_book <= 0; // 0 は回数無制限
+        const remaining = unlimited ? 0 : Math.max(0, ticket.max_downloads_per_book - b.downloaded);
         const cover = coverUrl(b.cover_key);
         return html`<li class="p-buyer-item">
         <div class="p-buyer-item__media">
@@ -44,9 +45,11 @@ export function buyerPage(p: { ticket: TicketRow; books: DownloadableBook[]; tic
         <div class="p-buyer-item__detail">
           ${b.event_label ? html`<p class="p-buyer-item__event">${b.event_label}</p>` : ""}
           <h2 class="p-buyer-item__title">${b.subtitle ? html`${b.title}<br>${b.subtitle}` : b.title}</h2>
-          <form method="post" action="/d/${ticket.id}/files/${b.id}${query}" data-remaining="${remaining}" class="p-buyer-item__form">
-            <button class="btn-primary" type="submit" ${remaining <= 0 ? "disabled" : ""}>${raw(DL_ICON)}PDF をダウンロード</button>
-            <p class="p-buyer-item__left">残り <span class="remaining">${remaining}</span> 回 / ${ticket.max_downloads_per_book} 回</p>
+          <form method="post" action="/d/${ticket.id}/files/${b.id}${query}" ${unlimited ? "" : raw(`data-remaining="${remaining}"`)} class="p-buyer-item__form">
+            <button class="btn-primary" type="submit" ${!unlimited && remaining <= 0 ? "disabled" : ""}>${raw(DL_ICON)}PDF をダウンロード</button>
+            ${unlimited
+              ? html`<p class="p-buyer-item__left">回数の制限はありません</p>`
+              : html`<p class="p-buyer-item__left">残り <span class="remaining">${remaining}</span> 回 / ${ticket.max_downloads_per_book} 回</p>`}
           </form>
         </div>
       </li>`;
