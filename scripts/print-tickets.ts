@@ -2,9 +2,9 @@
 /**
  * 発行済みの券を A4 に 8 枚(2 列 × 4 行)並べた印刷用 PDF を作る。札には表紙・QR・URL・ダウンロードコード・期限を載せる。
  *
- *   node scripts/print-tickets.ts --tickets 49hx7ja3bh --copies 8
+ *   node scripts/print-tickets.ts --tickets ab12cd34ef --copies 8
  *   node scripts/print-tickets.ts --tickets a,b,c,d,e,f,g,h
- *   node scripts/print-tickets.ts --tickets 49hx7ja3bh --copies 16 --out tickets/print.pdf
+ *   node scripts/print-tickets.ts --tickets ab12cd34ef --copies 16 --out tickets/print.pdf
  *
  * オプション
  *   --tickets ID,ID,...   券 ID(scripts/issue-ticket.ts が tickets/ に出した .json か .txt を読む)

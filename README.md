@@ -145,7 +145,7 @@ URL とダウンロードコード、QR(PNG / SVG)、メモ(`.txt` と `.json`)�
 印刷して配るときは、券を A4 に 8 枚(2 列 × 4 行、表紙・QR・URL・コード・期限、切り取り線つき)並べた PDF を作れる。PDF 化にはヘッドレスの Google Chrome を使う。
 
 ```bash
-node scripts/print-tickets.ts --tickets 49hx7ja3bh --copies 8                       # 同じ券を 8 枚
+node scripts/print-tickets.ts --tickets ab12cd34ef --copies 8                       # 同じ券を 8 枚
 node scripts/print-tickets.ts --tickets a,b,c,d,e,f,g,h --out tickets/print.pdf    # 別々の券を 1 枚ずつ
 ```
 `--remote` には本番の署名鍵が要る。`.secrets/signing-production.env` に `.dev.vars` と同じ形式(`SIGNING_KEYS` と `SIGNING_KEY_CURRENT`)で置く。このファイルはコミットしない。
