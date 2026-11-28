@@ -76,6 +76,13 @@
     for (var i = 0; i < books.length; i++) for (var j = 0; j < books[i].variants.length; j++) if (books[i].variants[j].id === id) return { v: books[i].variants[j], b: books[i] };
     return null;
   }
+  function currentEvent() { return (state.catalog ? state.catalog.events : []).filter(function (e) { return e.id === state.eventId; })[0] || null; }
+  /** 選択中のイベントの時点でその本が出ていたか。発行日がイベントの最終日(無ければ開始日)より後の本は並べない(サーバーの existedAt と同じ規則) */
+  function onSale(b) {
+    var ev = currentEvent();
+    var last = ev ? (ev.ends_on || ev.starts_on) : null;
+    return !b.published_on || !last || b.published_on <= last;
+  }
   function priceOf(v) {
     var ep = v.event_prices;
     if (ep && state.eventId && Object.prototype.hasOwnProperty.call(ep, state.eventId)) return ep[state.eventId];
@@ -124,10 +131,10 @@
     });
     sel.onchange = function () {
       state.eventId = sel.value;
-      // イベントが変わると価格も変わる。新しいイベントで価格未定になった品目はカートから外す
+      // イベントが変わると価格も並ぶ本も変わる。新しいイベントで扱わない(価格未定・まだ出ていない)品目はカートから外す
       var dropped = 0;
-      state.cart.forEach(function (q, id) { var f = variantById(id); if (!f || priceOf(f.v) == null) { state.cart.delete(id); dropped++; } });
-      if (dropped) toast('このイベントでは価格が未定の品目をカートから外しました');
+      state.cart.forEach(function (q, id) { var f = variantById(id); if (!f || !onSale(f.b) || priceOf(f.v) == null) { state.cart.delete(id); dropped++; } });
+      if (dropped) toast('このイベントで扱わない品目をカートから外しました');
       renderPriceNote(); renderGrid(); renderBar();
     };
   }
@@ -136,7 +143,7 @@
     if (!state.catalog || !state.catalog.books.length) { grid.innerHTML = '<p class="empty">商品がありません。seed を入れてください。</p>'; return; }
     // 本ごとの行を 1 つのパネルにまとめる(行は罫線で区切る)
     var list = document.createElement('div'); list.className = 'grid-in'; grid.appendChild(list);
-    state.catalog.books.forEach(function (b) {
+    state.catalog.books.filter(onSale).forEach(function (b) {
       var card = document.createElement('section'); card.className = 'book';
       card.innerHTML = '<div class="head">' + (b.cover_url ? '<img class="cover" src="' + esc(b.cover_url) + '" alt="">' : '<div class="nocover"></div>')
         + '<div><h2>' + esc(b.title) + '</h2>' + (b.event_label ? '<p class="lbl">' + esc(b.event_label) + '</p>' : '') + '</div></div>';

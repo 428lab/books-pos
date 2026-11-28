@@ -63,7 +63,7 @@ const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
 app.get("/icon.svg", (c) => c.body(ICON_SVG, 200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }));
 
 type EventRow = { id: string; name: string; starts_on: string | null; ends_on: string | null; ticket_until: string | null };
-type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; sort: number };
+type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; sort: number; published_on: string | null };
 type VariantRow = { id: string; book_id: string; kind: "paper" | "ebook" | "set"; price_jpy: number | null };
 type EventPriceRow = { event_id: string; variant_id: string; price_jpy: number };
 
@@ -72,7 +72,7 @@ app.get("/api/catalog", async (c) => {
   const [events, books, variants, overrides] = await Promise.all([
     // ticket_until は POS が「券は○日まで」「期限を過ぎている」を出すのに使う
     db.prepare("SELECT id, name, starts_on, ends_on, ticket_until FROM events ORDER BY starts_on DESC, id").all<EventRow>(),
-    db.prepare("SELECT id, title, subtitle, event_label, cover_key, sort FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
+    db.prepare("SELECT id, title, subtitle, event_label, cover_key, sort, published_on FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db.prepare(
       "SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1 ORDER BY CASE kind WHEN 'set' THEN 0 WHEN 'ebook' THEN 1 ELSE 2 END",
     ).all<VariantRow>(),
@@ -99,6 +99,8 @@ app.get("/api/catalog", async (c) => {
       title: b.title,
       subtitle: b.subtitle,
       event_label: b.event_label,
+      // 発行日。POS は選択中のイベントの最終日より後に出た本を並べない(過去のイベントに後の回の本を出さない)
+      published_on: b.published_on,
       cover_url: coverUrl(b.cover_key),
       variants: (byBook.get(b.id) ?? []).map((v) => ({ id: v.id, kind: v.kind, price_jpy: v.price_jpy, event_prices: eventPrices.get(v.id) ?? {} })),
     })),

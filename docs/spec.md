@@ -35,7 +35,7 @@
 5. **公開面(`/`、`/book/:id`)**: 旧サイト books.428lab.net をそのまま継承する。トップはメインビジュアル(スライド)、お知らせ、新作、既刊一覧に「ダウンロードコードをお持ちの方」の入力欄を添える。書籍詳細は旧サイトの個別ページと同じ項目(長い紹介文、出展スペース、紙面サンプルのモーダル、目次、書いた人たち、本誌内で紹介したサイト、正誤情報、SNS シェア)。表紙は `/covers/*`、紙面サンプルは `/samples/*`、ロゴ・アイコン・メインビジュアルは `/site/*` で配信する。作りは「公開面の作り」の節に。
 6. **集計(`/admin/report`)**: イベント別の数と金額。CSV 出力。
 8. **売上の後入力(`/admin/sales`、2026-11-28 追加)**: 技術書典のマーケットや後払いなど、POS を通らずに売れた分を「イベント × 月 × 品目 × 数量」で入れる。券は出さない。単価は入れた時点のそのイベントの価格を写す(あとで価格を変えても過去の行は変わらない。数量を直すと新しい価格)。0 にすると行が消える。集計に会場の売上と並べて載せ、CSV には月ごとに 1 行で続ける。後入力のあるイベントは消せない。
-7. **イベントと価格(`/admin/events`、2026-11-28 追加)**: イベントの追加・名前と日付と券の期限の修正・削除(購入の記録があるものは消せない)と、イベントごとの価格表。券の期限は開催日(終了日、無ければ開始日)より前にはできない。期限を過ぎたイベントは一覧と価格表に赤く出し、POS の価格の行にも「券の期限○日を過ぎています」と出す。本 × 3 種類のセルに入れた値がそのイベントの価格になり、空欄は既定(`data/books.yaml` の `prices`)に従う。別のイベントの価格を丸ごとコピーできる(作るときも、あとからも)。品目がまだ無い組み合わせ(seed の `prices` に無い種類)に価格を入れると既定 null の品目が作られる。
+7. **イベントと価格(`/admin/events`、2026-11-28 追加)**: イベントの追加・名前と日付と券の期限の修正・削除(購入の記録があるものは消せない)と、イベントごとの価格表。券の期限は開催日(終了日、無ければ開始日)より前にはできない。期限を過ぎたイベントは一覧と価格表に赤く出し、POS の価格の行にも「券の期限○日を過ぎています」と出す。本 × 3 種類のセルに入れた値がそのイベントの価格になり、空欄は既定(`data/books.yaml` の `prices`)に従う。別のイベントの価格を丸ごとコピーできる(作るときも、あとからも)。品目がまだ無い組み合わせ(seed の `prices` に無い種類)に価格を入れると既定 null の品目が作られる。 イベントの最終日(無ければ開始日)より後に出た本(`books.published_on` がそれより後)は、そのイベントの価格表・レジ・売上入力に並べず、購入も記録しない(2026-11-28 追加。過去の技術書典 14〜20 をイベントとして起こしたときに、後の回の本を出さないため。発行日かイベントの日付が無ければ並べる)。標準価格は全巻 紙+電子 1,500 円 / 電子 1,000 円で、技術書典21 の既刊(tbf18〜20)だけイベントの価格で 1,000 / 500。
 
 ## データモデル(D1)
 
@@ -49,7 +49,7 @@ code_attempts  (id INTEGER PK, ip_hash TEXT, attempted_at INTEGER)   -- ダウ�
 variants       (id TEXT PK, book_id TEXT, kind TEXT CHECK(kind IN ('paper','ebook','set')),
                 price_jpy INTEGER, is_active INTEGER)
 events         (id TEXT PK, name TEXT, starts_on TEXT, ends_on TEXT, ticket_until TEXT)   -- ticket_until: 券のリクエスト期限 'YYYY-MM-DD'(日本時間のその日の終わり)。NULL なら購入から TICKET_TTL_DAYS 日(0006)
-event_prices   (event_id TEXT, variant_id TEXT, price_jpy INTEGER CHECK(>= 0), PK(event_id, variant_id))   -- イベントごとの価格。行が無ければ variants.price_jpy(0004)
+event_prices   (event_id TEXT, variant_id TEXT, price_jpy INTEGER CHECK(>= 0), PK(event_id, variant_id))   -- イベントごとの価格。行が無ければ variants.price_jpy(0004)。seed はイベントの `prices` を初期値として入れ、既にある行は触らない
 sales_entries  (id INTEGER PK, event_id TEXT, month TEXT 'YYYY-MM', variant_id TEXT, quantity INTEGER CHECK(> 0),
                 unit_price_jpy INTEGER, updated_at INTEGER, updated_by TEXT, UNIQUE(event_id, month, variant_id))   -- 後から入れる売上(0005)
 purchases      (id TEXT PK, event_id TEXT, payment_method TEXT
