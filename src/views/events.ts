@@ -8,8 +8,8 @@
  * データの形は src/lib/events.ts の EventSummary / EventPriceTable。
  */
 import { html, raw } from "hono/html";
-import type { EventPriceTable, EventSummary, PriceBookRow, PriceCell } from "../lib/events";
-import { type Html, layout, yen } from "./layout";
+import type { EventPriceTable, EventSummary, Headline, PriceBookRow, PriceCell } from "../lib/events";
+import { adminNav, type Html, layout, yen } from "./layout";
 
 const KIND_LABEL = { paper: "紙", ebook: "電子", set: "紙+電子" } as const;
 const WEEKDAY = "日月火水木金土";
@@ -18,8 +18,6 @@ const EVENTS_CSS = `
 /* イベントと価格。トーンは POS(生成り地・青のアクセント・角丸 14px)に合わせる */
 :root{--gut:16px}
 .ev-wrap.wrap{padding-bottom:40px}
-.nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-bottom:2px}
-.nav a{display:inline-flex;align-items:center;min-height:44px}
 .lead{color:var(--muted);font-size:14px}
 .num,.tnum{font-variant-numeric:tabular-nums}
 .err{color:var(--danger);font-size:14px;font-weight:600}
@@ -56,7 +54,9 @@ a.ev.current{border-color:color-mix(in srgb,var(--ok) 55%,var(--line));box-shado
 .ev .date{font-size:14px;color:var(--muted)}
 .ev .stats{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--muted)}
 .ev .stats b{color:var(--fg);font-size:14px}
-.ev .go{grid-row:1/4;grid-column:2;color:var(--muted);font-size:22px;line-height:1}
+.ev .hl{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px}
+.ev .hl .hl-book{color:var(--fg);font-weight:600}
+.ev .go{grid-row:1/5;grid-column:2;color:var(--muted);font-size:22px;line-height:1}
 .ev>div{grid-column:1}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 #new-event h2{font-size:17px}
@@ -103,7 +103,7 @@ a.ev.current{border-color:color-mix(in srgb,var(--ok) 55%,var(--line));box-shado
 .field input[type=text]{width:100%;padding:0 46px 0 30px;text-align:right;font-variant-numeric:tabular-nums;font-size:17px}
 .field .reset{position:absolute;right:2px;top:50%;transform:translateY(-50%);min-height:44px;width:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:20px;font-weight:400;border-radius:8px}
 .field .reset:hover:not(:disabled){color:var(--fg);background:var(--soft)}
-/* セルの状態: inherit(既定に従う) / override(このイベントの価格) / undecided(既定が未定) / none(品目なし) */
+/* セルの状態: inherit(通常価格のまま) / override(このイベントだけの価格) / undecided(通常価格が未定) / none(品目なし) */
 td[data-state=override] .field input{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--card));font-weight:700}
 td[data-state=undecided] .field input,td[data-state=none] .field input{border-style:dashed;border-color:color-mix(in srgb,var(--muted) 60%,var(--line))}
 td.invalid .field input,td.invalid .field input:focus{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)}
@@ -177,42 +177,43 @@ function fmtNum(n: number | null): string {
   return n === null ? "" : n.toLocaleString("ja-JP");
 }
 
-function navLinks(current: "list" | "prices"): Html {
-  return html`<nav class="nav" aria-label="管理画面">
-    ${current === "prices" ? html`<a href="/admin/events">← イベント一覧</a>` : ""}
-    <a href="/admin">POS(レジ)</a>
-    <a href="/admin/report">集計</a>
-  </nav>`;
+/** 一覧のカードに添える、いちばん新しい本のそのイベントでの価格(例: 未来を掴め 紙 ¥1,500 · 電子 ¥1,000) */
+function headlineLine(h: Headline, eventId: string): Html {
+  if (!h.book) return html``;
+  const p = h.by_event[eventId] ?? h.defaults;
+  const parts = (Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).filter((k) => p[k] !== null).map((k) => `${KIND_LABEL[k]} ${priceLabel(p[k]!)}`);
+  return html`<div class="hl tnum"><span class="hl-book">${h.book.title}</span><span>${parts.length ? parts.join(" · ") : "価格未定"}</span></div>`;
 }
 
 // ---------- 一覧 ----------
 
-function eventCard(e: EventSummary): Html {
+function eventCard(e: EventSummary, h: Headline): Html {
   const range = dateRange(e.starts_on, e.ends_on);
   return html`<li>
   <a class="card ev${e.is_current ? " current" : ""}" href="/admin/events/${e.id}">
     <div class="name">${e.name}${e.is_current ? html`<span class="chip now">開催中</span>` : ""}</div>
     <div class="date tnum">${range ?? "日付なし"}</div>
-    <div class="stats tnum"><span>価格の上書き <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span></div>
+    ${headlineLine(h, e.id)}
+    <div class="stats tnum"><span>通常と違う価格 <b>${e.overrides}</b> 件</span><span>購入 <b>${e.purchases}</b> 件</span></div>
     <span class="go" aria-hidden="true">›</span>
   </a>
 </li>`;
 }
 
-export function eventsPage(p: { events: EventSummary[]; today: string }): Html {
+export function eventsPage(p: { events: EventSummary[]; today: string; headline: Headline }): Html {
   const body = html`
 <div class="wrap stack ev-wrap evs-page" data-page="events">
   <header class="stack" style="gap:4px">
-    ${navLinks("list")}
+    ${adminNav("events")}
     <h1>イベントと価格</h1>
-    <p class="lead">イベントごとに価格を変えられます。入れていない品目は本の既定の価格で売ります。<span class="tnum">今日は ${fmtDate(p.today)}</span></p>
+    <p class="lead">イベントを選んで、そのイベントだけの価格を入れられます。入れていない品目は通常価格(本のマスタの価格)で売ります。<span class="tnum">今日は ${fmtDate(p.today)}</span></p>
   </header>
 
   <section class="stack" aria-labelledby="list-h">
     <h2 id="list-h" class="vh">イベント一覧</h2>
     ${p.events.length === 0
       ? html`<p class="card empty">まだイベントがありません。右(スマホでは下)のフォームから追加してください。</p>`
-      : html`<ul class="evlist">${p.events.map(eventCard)}</ul>`}
+      : html`<ul class="evlist">${p.events.map((e) => eventCard(e, p.headline))}</ul>`}
   </section>
 
   <form id="new-event" class="card stack" novalidate aria-labelledby="new-h">
@@ -226,10 +227,10 @@ export function eventsPage(p: { events: EventSummary[]; today: string }): Html {
       <div class="fld"><label for="ne-ends">終了日<span class="opt">任意</span></label><input type="date" id="ne-ends" name="ends_on"></div>
     </div>
     <div class="fld">
-      <label for="ne-copy">価格の初期値</label>
+      <label for="ne-copy">価格</label>
       <select id="ne-copy" name="copy_from">
-        <option value="">既定のまま(上書きなし)</option>
-        ${p.events.map((e) => html`<option value="${e.id}">${e.name} からコピー(上書き ${e.overrides} 件)</option>`)}
+        <option value="">通常価格のまま(あとから直せます)</option>
+        ${p.events.map((e) => html`<option value="${e.id}">${e.name} と同じにする(通常と違う価格 ${e.overrides} 件)</option>`)}
       </select>
     </div>
     <details class="more">
@@ -263,9 +264,9 @@ function cellState(c: PriceCell): CellState {
 function hintText(c: PriceCell): string {
   switch (cellState(c)) {
     case "override":
-      return c.default_price_jpy === null ? "既定は未定" : `既定 ${priceLabel(c.default_price_jpy)}`;
+      return c.default_price_jpy === null ? "通常は未定" : `通常 ${priceLabel(c.default_price_jpy)}`;
     case "inherit":
-      return `既定の ${priceLabel(c.default_price_jpy!)} で売る`;
+      return `通常価格 ${priceLabel(c.default_price_jpy!)} で売る`;
     case "undecided":
       return "未定 · POS で選べません";
     case "none":
@@ -284,9 +285,9 @@ function priceCell(b: PriceBookRow, c: PriceCell): Html {
       <span class="yen" aria-hidden="true">¥</span>
       <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" id="${id}" data-book="${b.id}" data-kind="${c.kind}"
         data-saved="${c.price_jpy ?? ""}" value="${fmtNum(c.price_jpy)}" placeholder="${def === null ? "未定" : fmtNum(def)}" aria-describedby="${id}-h">
-      <button type="button" class="reset" data-reset="${id}" aria-label="${b.title} の${KIND_LABEL[c.kind]}を既定に戻す" title="既定に戻す"${st === "override" ? "" : html` hidden`}>×</button>
+      <button type="button" class="reset" data-reset="${id}" aria-label="${b.title} の${KIND_LABEL[c.kind]}を通常価格に戻す" title="通常価格に戻す"${st === "override" ? "" : html` hidden`}>×</button>
     </div>
-    <p class="hint" id="${id}-h"><span class="dirty">未保存</span><span class="ht">${hintText(c)}</span>${st === "override" ? html`<span class="chip ov">このイベントの価格</span>` : ""}</p>
+    <p class="hint" id="${id}-h"><span class="dirty">未保存</span><span class="ht">${hintText(c)}</span>${st === "override" ? html`<span class="chip ov">このイベントだけ</span>` : ""}</p>
   </div>
 </td>`;
 }
@@ -314,11 +315,11 @@ export function eventPricesPage(t: EventPriceTable): Html {
   const body = html`
 <div class="wrap stack ev-wrap evp" data-page="prices" data-event="${e.id}" data-has-purchases="${e.has_purchases ? 1 : 0}">
   <header class="evh stack" style="gap:6px">
-    ${navLinks("prices")}
+    ${adminNav("events", { back: { href: "/admin/events", label: "イベント一覧" }, posEvent: e.id })}
     <h1><span id="ev-name">${e.name}</span><span class="chip now" id="ev-now"${e.is_current ? "" : html` hidden`}>開催中</span></h1>
     <div class="meta tnum">
       <span id="ev-date">${range ?? "日付なし"}</span>
-      <span>価格の上書き <b id="ev-overrides">${e.overrides}</b> 件</span>
+      <span>通常と違う価格 <b id="ev-overrides">${e.overrides}</b> 件</span>
       <span>購入 <b>${e.purchases}</b> 件</span>
       <code class="id">ID ${e.id}</code>
     </div>
@@ -330,7 +331,7 @@ export function eventPricesPage(t: EventPriceTable): Html {
           <div class="fld"><label for="ed-starts">開始日<span class="opt">任意</span></label><input type="date" id="ed-starts" name="starts_on" value="${e.starts_on ?? ""}"></div>
           <div class="fld"><label for="ed-ends">終了日<span class="opt">任意</span></label><input type="date" id="ed-ends" name="ends_on" value="${e.ends_on ?? ""}"></div>
         </div>
-        <p class="small muted">日付を空にすると消えます。開始日と終了日の両方が入っていて今日がその間なら「開催中」になり、POS の既定のイベントになります。</p>
+        <p class="small muted">日付を空にすると消えます。開始日と終了日の両方が入っていて今日がその間なら「開催中」になり、POS を開いたときに最初に選ばれます。</p>
         <p id="ed-err" class="err" role="alert" aria-live="assertive"></p>
         <div class="btns"><button type="submit" class="btn-primary" id="ed-submit">名前と日付を保存</button><button type="button" id="ed-cancel">やめる</button></div>
       </form>
@@ -339,10 +340,10 @@ export function eventPricesPage(t: EventPriceTable): Html {
 
   <section class="stack" aria-labelledby="prices-h">
     <h2 id="prices-h">このイベントの価格</h2>
-    <p class="small muted">空欄は本の既定の価格で売ります(薄い数字が既定)。入れた欄だけこのイベントの価格になります。0 は無料。「品目なし」の欄に価格を入れて保存すると、その品目が作られます(既定の価格は未定のまま)。</p>
+    <p class="small muted">空欄の品目は通常価格で売ります(薄い数字が通常価格)。金額を入れた欄だけ、このイベントの価格になります。0 は無料。「品目なし」の欄に入れて保存すると、その品目が作られます(通常価格は未定のまま)。</p>
     <ul class="legend" aria-label="欄の見方">
-      <li><span class="sw" aria-hidden="true"></span>既定に従う</li>
-      <li><span class="sw ov" aria-hidden="true"></span>このイベントの価格</li>
+      <li><span class="sw" aria-hidden="true"></span>通常価格のまま</li>
+      <li><span class="sw ov" aria-hidden="true"></span>このイベントだけの価格</li>
       <li><span class="sw und" aria-hidden="true"></span>未定・品目なし(POS で選べない)</li>
       <li><span class="dot" aria-hidden="true"></span>未保存</li>
     </ul>
@@ -357,12 +358,12 @@ export function eventPricesPage(t: EventPriceTable): Html {
   <div class="sects">
     <section class="card stack sect" aria-labelledby="copy-h">
       <h2 id="copy-h">別のイベントからコピー</h2>
-      <p class="small muted">選んだイベントの「このイベントの価格」で丸ごと置き換えます。ここで入れた価格は消えます。</p>
+      <p class="small muted">選んだイベントと同じ価格にします。いま入っている「このイベントだけ」の価格は消えます。</p>
       ${t.other_events.length === 0
         ? html`<p class="vacant">コピー元にできるイベントがありません。</p>`
         : html`<div class="row">
         <div class="fld"><label for="copy-from">コピー元</label>
-          <select id="copy-from">${t.other_events.map((o) => html`<option value="${o.id}" data-name="${o.name}">${o.name}(上書き ${o.overrides} 件)</option>`)}</select>
+          <select id="copy-from">${t.other_events.map((o) => html`<option value="${o.id}" data-name="${o.name}">${o.name}(通常と違う価格 ${o.overrides} 件)</option>`)}</select>
         </div>
         <button type="button" id="copy-run">コピーする</button>
       </div>`}

@@ -8,6 +8,7 @@ import {
   deleteEvent,
   EVENT_ID_RE,
   EventError,
+  headlinePrices,
   listEvents,
   priceTable,
   setEventPrices,
@@ -32,7 +33,8 @@ async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<R
 // ---------- 画面 ----------
 app.get("/events", async (c) => {
   const today = todayJst();
-  return c.html(eventsPage({ events: await listEvents(c.env.DB, today), today }));
+  const [events, headline] = await Promise.all([listEvents(c.env.DB, today), headlinePrices(c.env.DB)]);
+  return c.html(eventsPage({ events, today, headline }));
 });
 
 app.get("/events/:id", async (c) => {

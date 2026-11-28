@@ -1,7 +1,7 @@
 /* イベントと価格の管理画面のクライアント。/admin/events.js として配信される。
  * 初期表示はサーバー(src/views/events.ts)が描き切っている。ここは操作だけを足す。
  * - 一覧(data-page="events"): イベントの追加 → /admin/events/<id> へ
- * - 価格表(data-page="prices"): 価格の保存(変更のあるセルだけ PUT)、既定に戻す、別イベントからコピー、名前と日付の編集、削除
+ * - 価格表(data-page="prices"): 価格の保存(変更のあるセルだけ PUT)、通常価格に戻す、別イベントからコピー、名前と日付の編集、削除
  * id・class・data-* は views/events.ts と揃えてある。セルの文言(hintText)も views 側と同じにしておく
  */
 (function () {
@@ -142,8 +142,8 @@
 
     /** views/events.ts の hintText と同じ文言 */
     function hintText(state, def) {
-      if (state === 'override') return def === '' ? '既定は未定' : '既定 ' + priceLabel(Number(def));
-      if (state === 'inherit') return '既定の ' + priceLabel(Number(def)) + ' で売る';
+      if (state === 'override') return def === '' ? '通常は未定' : '通常 ' + priceLabel(Number(def));
+      if (state === 'inherit') return '通常価格 ' + priceLabel(Number(def)) + ' で売る';
       if (state === 'undecided') return '未定 · POS で選べません';
       return '品目なし · 入れると作られます';
     }
@@ -164,11 +164,11 @@
       var ht = $('.ht', td);
       var text = invalid ? '0 以上の整数(円)で入れてください' : hintText(state, def);
       if (!invalid && state === 'override' && !hasVariant) text += ' · 保存すると品目が作られます';
-      if (!invalid && dirty && state !== 'override' && inp.getAttribute('data-saved') !== '') text = '既定に戻す · ' + text;
+      if (!invalid && dirty && state !== 'override' && inp.getAttribute('data-saved') !== '') text = '通常価格に戻す · ' + text;
       ht.textContent = text;
       var chip = $('.chip.ov', td);
       var showChip = state === 'override' && !invalid;
-      if (showChip && !chip) { chip = document.createElement('span'); chip.className = 'chip ov'; chip.textContent = 'このイベントの価格'; $('.hint', td).appendChild(chip); }
+      if (showChip && !chip) { chip = document.createElement('span'); chip.className = 'chip ov'; chip.textContent = 'このイベントだけ'; $('.hint', td).appendChild(chip); }
       if (!showChip && chip) chip.remove();
       $('.reset', td).hidden = inp.value.trim() === '';
       return { dirty: dirty, invalid: invalid };

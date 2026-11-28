@@ -85,6 +85,25 @@
     return lines;
   }
 
+  /** いま選んでいるイベントで、通常と違う価格が入っている品目の数 */
+  function eventDiffCount() {
+    var n = 0;
+    (state.catalog ? state.catalog.books : []).forEach(function (b) { b.variants.forEach(function (v) { if (v.event_prices && Object.prototype.hasOwnProperty.call(v.event_prices, state.eventId)) n++; }); });
+    return n;
+  }
+  /** 価格がどのイベントのものかの 1 行と、メニューの「このイベントの価格を直す」の行き先 */
+  function renderPriceNote() {
+    var note = $('#pricenote');
+    var ev = (state.catalog ? state.catalog.events : []).filter(function (e) { return e.id === state.eventId; })[0];
+    if (!ev) { note.hidden = true; return; }
+    var href = '/admin/events/' + encodeURIComponent(ev.id);
+    $('#pn-event').textContent = ev.name;
+    var n = eventDiffCount();
+    $('#pn-diff').textContent = n ? '通常と違う価格 ' + n + ' 件' : 'すべて通常価格';
+    $('#pn-link').href = href;
+    $('#menu-prices').href = href;
+    note.hidden = false;
+  }
   function renderEvents() {
     var sel = $('#event'); sel.innerHTML = '';
     state.catalog.events.forEach(function (e) {
@@ -96,7 +115,7 @@
       var dropped = 0;
       state.cart.forEach(function (q, id) { var f = variantById(id); if (!f || priceOf(f.v) == null) { state.cart.delete(id); dropped++; } });
       if (dropped) toast('このイベントでは価格が未定の品目をカートから外しました');
-      renderGrid(); renderBar();
+      renderPriceNote(); renderGrid(); renderBar();
     };
   }
   function renderGrid() {
@@ -310,6 +329,9 @@
       if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('URL をコピーしました'); });
     };
     $('#queue-btn').onclick = function () { renderQueuePanel(); $('#queue-panel').hidden = false; };
+    $('#menu-history').onclick = function (ev) { ev.preventDefault(); $('#menu').open = false; renderQueuePanel(); $('#queue-panel').hidden = false; };
+    // メニュー(≡)は外側を押したら閉じる
+    document.addEventListener('click', function (ev) { var m = $('#menu'); if (m && m.open && !m.contains(ev.target)) m.open = false; });
     $('#queue-close').onclick = function () { $('#queue-panel').hidden = true; };
     $('#queue-flush').onclick = function () { flushQueue(true); };
     window.addEventListener('online', function () { renderNet(); flushQueue(false); });
@@ -319,8 +341,12 @@
 
     try {
       state.catalog = await loadCatalog();
-      state.eventId = state.catalog.default_event_id;
-      renderEvents(); renderGrid(); renderBar();
+      // 価格表から戻ってきたときは ?event= のイベントを選ぶ。無ければ開催中(または一番新しい)イベント
+      var wanted = new URLSearchParams(location.search).get('event');
+      var known = wanted && state.catalog.events.some(function (e) { return e.id === wanted; });
+      state.eventId = known ? wanted : state.catalog.default_event_id;
+      if (wanted) history.replaceState(null, '', '/admin');
+      renderEvents(); renderPriceNote(); renderGrid(); renderBar();
     } catch (e) {
       $('#grid').innerHTML = '<p class="empty">商品を読み込めませんでした。通信できる場所で一度開いてください。</p>';
     }

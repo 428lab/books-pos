@@ -218,4 +218,28 @@ describe("画面 /admin/events", () => {
     expect((await app.request("/admin/events/nope", { method: "GET" }, env)).status).toBe(404);
     expect((await app.request("/admin/events.js", { method: "GET" }, env)).headers.get("content-type")).toContain("javascript");
   });
+
+  it("一覧には新刊のそのイベントでの価格が載り、価格表からの POS リンクは同じイベントを選ぶ", async () => {
+    await api("PUT", "/admin/api/events/ev1/prices", { prices: [{ book_id: "tbf21", kind: "paper", price_jpy: 1200 }] });
+    const list = await (await app.request("/admin/events", { method: "GET" }, env)).text();
+    expect(list).toContain("紙 ¥1,200 · 電子 ¥1,000");
+    expect(list).toContain("通常と違う価格 <b>1</b> 件");
+    const page = await (await app.request("/admin/events/ev1", { method: "GET" }, env)).text();
+    expect(page).toContain('href="/admin?event=ev1"');
+    expect(page).toContain("このイベントだけ");
+    expect(page).not.toContain("既定");
+  });
+
+  it("管理画面にはどこからでも同じ行き先が出る(POS はメニュー)", async () => {
+    const pos = await (await app.request("/admin", { method: "GET" }, env)).text();
+    expect(pos).toContain('id="menu-prices"');
+    expect(pos).toContain('href="/admin/events"');
+    expect(pos).toContain('href="/admin/report"');
+    for (const path of ["/admin/report", "/admin/events"]) {
+      const html = await (await app.request(path, { method: "GET" }, env)).text();
+      expect(html).toContain('class="adm-nav"');
+      expect(html).toContain('href="/admin/events"');
+      expect(html).toContain('href="/admin/report"');
+    }
+  });
 });

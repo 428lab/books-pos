@@ -20,6 +20,11 @@ body{padding-bottom:176px;font-family:-apple-system,BlinkMacSystemFont,"Hiragino
 #queue-panel h2{margin-top:8px}
 .top select{flex:1;min-width:0;font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:0 10px}
 @media (min-width:900px){.top select{flex:0 1 360px;margin-left:auto}}
+@media (max-width:479px){.top h1 span{display:none}.top h1::before{margin-right:0}}
+/* 価格がどのイベントのものかを示す 1 行。グリッドの先頭に置き、スクロールで流れてよい */
+.pricenote{padding:10px var(--gut) 0;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.pricenote b{color:var(--fg)}
+.pricenote a{font-weight:600}
 .grid{padding:14px var(--gut);display:grid;gap:12px}
 @media (min-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1024px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
@@ -74,11 +79,22 @@ body{padding-bottom:176px;font-family:-apple-system,BlinkMacSystemFont,"Hiragino
 export function posPage(): Html {
   const body = html`
 <header class="top">
-  <h1>428lab POS</h1>
+  <h1><span>428lab POS</span></h1>
   <select id="event" aria-label="イベント"></select>
   <span id="net" class="off"></span>
   <button id="queue-btn" type="button" class="badge quiet">履歴</button>
+  <details class="adm-menu" id="menu">
+    <summary aria-label="メニュー"></summary>
+    <div class="sheet" role="menu">
+      <a id="menu-prices" href="/admin/events">このイベントの価格を直す</a>
+      <hr>
+      <a href="/admin/events">イベントと価格</a>
+      <a href="/admin/report">集計</a>
+      <a href="#" id="menu-history">履歴・未送信の購入</a>
+    </div>
+  </details>
 </header>
+<p class="pricenote" id="pricenote" hidden><span>価格は <b id="pn-event"></b> のもの</span><span id="pn-diff"></span><a id="pn-link" href="/admin/events">価格を直す</a></p>
 <main id="grid" class="grid"><p class="empty muted">読み込み中…</p></main>
 <footer class="bar">
   <div class="pay" role="radiogroup" aria-label="決済手段">

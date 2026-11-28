@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import { html, raw } from "hono/html";
 import type { AppEnv } from "../env";
-import { dateTimeJa, layout, yen } from "../views/layout";
+import { adminNav, dateTimeJa, layout, yen } from "../views/layout";
 
 const app = new Hono<AppEnv>();
 
@@ -68,7 +68,7 @@ app.get("/report", async (c) => {
 
   const body = html`
 <div class="wrap rep stack">
-  <p class="small"><a href="/admin">← POS に戻る</a></p>
+  ${adminNav("report")}
   <h1>集計</h1>
   <nav class="evs" aria-label="イベント">
     ${events.map((e) => html`<a class="btn ${e.id === event.id ? "btn-primary" : ""}" href="/admin/report?event=${e.id}" ${e.id === event.id ? html`aria-current="page"` : ""}>${e.name}</a>`)}
