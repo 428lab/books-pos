@@ -82,7 +82,41 @@ code{font-family:var(--mono);font-size:13px;word-break:break-all}
 .qr{background:#fff;border-radius:12px;padding:12px;max-width:360px;width:100%;margin:0 auto}
 .qr svg{display:block;width:100%;height:auto}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--soft);color:var(--fg);white-space:nowrap}
+/* 管理画面で共通の行き先(POS / 集計 / イベントと価格)。POS では .adm-menu(≡)に畳む */
+.adm-nav{display:flex;flex-wrap:wrap;gap:4px;margin:0 -10px;font-size:14px}
+.adm-nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border-radius:999px;color:var(--muted);font-weight:600;text-decoration:none}
+.adm-nav a:hover{color:var(--fg)}
+.adm-nav a[aria-current=page]{background:var(--soft);color:var(--fg)}
+.adm-nav a.back{color:var(--link)}
+details.adm-menu{position:relative;flex:none}
+.adm-menu>summary{list-style:none;cursor:pointer;min-height:44px;min-width:44px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:14px;font-weight:600}
+.adm-menu>summary::-webkit-details-marker{display:none}
+.adm-menu>summary::before{content:"";width:16px;height:12px;background:linear-gradient(currentColor 0 2px,transparent 2px 5px,currentColor 5px 7px,transparent 7px 10px,currentColor 10px 12px)}
+.adm-menu[open]>summary{border-color:var(--fg)}
+.adm-menu .sheet{position:absolute;right:0;top:calc(100% + 6px);min-width:240px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:grid;z-index:6}
+.adm-menu .sheet a{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;border-radius:8px;color:var(--fg);text-decoration:none;font-weight:600}
+.adm-menu .sheet a:hover{background:var(--soft)}
+.adm-menu .sheet a .sub{font-size:12px;color:var(--muted);font-weight:400;margin-left:auto}
+.adm-menu .sheet hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
 `;
+
+export type AdminPage = "pos" | "report" | "events" | "purchase";
+
+/**
+ * 管理画面で共通の行き先。すべての管理ページの上に同じ並びで置き、いまの画面に印を付ける。
+ * back を渡すと先頭に「← …」を足す(価格表 → イベント一覧 など)。
+ */
+export function adminNav(current: AdminPage, opts: { back?: { href: string; label: string }; /** POS に行くときに選んでおくイベント */ posEvent?: string } = {}): Html {
+  const item = (page: AdminPage, href: string, label: string) =>
+    html`<a href="${href}"${current === page ? html` aria-current="page"` : ""}>${label}</a>`;
+  const back = opts.back;
+  return html`<nav class="adm-nav" aria-label="管理画面">
+  ${back ? html`<a class="back" href="${back.href}">← ${back.label}</a>` : ""}
+  ${item("pos", opts.posEvent ? `/admin?event=${encodeURIComponent(opts.posEvent)}` : "/admin", "POS(レジ)")}
+  ${item("report", "/admin/report", "集計")}
+  ${item("events", "/admin/events", "イベントと価格")}
+</nav>`;
+}
 
 /** 管理画面(POS・集計・購入の再表示)のレイアウト。公開面は siteLayout を使う */
 export function layout(opts: {

@@ -64,8 +64,32 @@ export type EventPriceTable = {
   other_events: { id: string; name: string; overrides: number }[];
 };
 
+export type Prices = Record<Kind, number | null>;
+/** イベント一覧に添える、いちばん新しい本の価格(イベントごとの実効価格) */
+export type Headline = { book: { id: string; title: string } | null; defaults: Prices; by_event: Record<string, Prices> };
+
 export type EventInput = { id?: string | null; name: string; starts_on?: string | null; ends_on?: string | null; copy_from?: string | null };
 export type PriceEntry = { book_id: string; kind: Kind; price_jpy: number | null };
+
+export async function headlinePrices(db: D1Database): Promise<Headline> {
+  const book = await db.prepare("SELECT id, title FROM books WHERE is_active = 1 ORDER BY sort DESC, id LIMIT 1").first<{ id: string; title: string }>();
+  const empty: Prices = { paper: null, ebook: null, set: null };
+  if (!book) return { book: null, defaults: empty, by_event: {} };
+  const [variants, events, overrides] = await Promise.all([
+    db.prepare("SELECT id, kind, price_jpy FROM variants WHERE book_id = ?1 AND is_active = 1").bind(book.id).all<{ id: string; kind: Kind; price_jpy: number | null }>(),
+    db.prepare("SELECT id FROM events").all<{ id: string }>(),
+    db
+      .prepare("SELECT ep.event_id, v.kind, ep.price_jpy FROM event_prices ep JOIN variants v ON v.id = ep.variant_id WHERE v.book_id = ?1")
+      .bind(book.id)
+      .all<{ event_id: string; kind: Kind; price_jpy: number }>(),
+  ]);
+  const defaults: Prices = { ...empty };
+  for (const v of variants.results) defaults[v.kind] = v.price_jpy;
+  const by_event: Record<string, Prices> = {};
+  for (const e of events.results) by_event[e.id] = { ...defaults };
+  for (const o of overrides.results) if (by_event[o.event_id]) by_event[o.event_id]![o.kind] = o.price_jpy;
+  return { book, defaults, by_event };
+}
 
 /** 日本時間の今日(YYYY-MM-DD) */
 export function todayJst(now = new Date()): string {

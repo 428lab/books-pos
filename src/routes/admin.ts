@@ -14,7 +14,7 @@ import { formatCode } from "../lib/code";
 import { defaultEventId, todayJst } from "../lib/events";
 import { ID_RE } from "../lib/id";
 import { activeTicketFor, createPurchase, PAYMENT_METHODS, type PaymentMethod, PurchaseError, voidPurchase } from "../lib/purchase";
-import { coverUrl, dateJa, dateTimeJa, layout, yen } from "../views/layout";
+import { adminNav, coverUrl, dateJa, dateTimeJa, layout, yen } from "../views/layout";
 import { posPage } from "../views/pos";
 import events from "./events";
 import report from "./report";
@@ -188,7 +188,7 @@ app.get("/purchases/:id", async (c) => {
   const PAY: Record<string, string> = { cash: "現金", paypay: "PayPay", tbf_postpay: "技術書典後払い", other: "その他" };
   const body = html`
 <div class="wrap stack">
-  <p><a href="/admin">← POS に戻る</a></p>
+  ${adminNav("purchase", { back: { href: "/admin", label: "POS に戻る" } })}
   <h1>購入 ${p.id}</h1>
   <p class="muted small">${p.event_name} / ${dateTimeJa(p.created_at)} / ${PAY[p.payment_method] ?? p.payment_method}</p>
   ${p.voided_at ? html`<p class="notice">この購入は ${dateTimeJa(p.voided_at)} に取り消されています。${p.note ?? ""}</p>` : ""}
