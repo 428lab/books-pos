@@ -52,7 +52,7 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
   const event = await env.DB.prepare("SELECT id FROM events WHERE id = ?1").bind(input.event_id).first<{ id: string }>();
   if (!event) throw new PurchaseError("イベントが見つかりません", 404);
 
-  // 数量をまとめ、価格はクライアントを信じず DB から引く
+  // 数量をまとめ、価格はクライアントを信じず DB から引く。イベントごとの価格(event_prices)があればそれ、無ければ既定(variants.price_jpy)
   const qtyByVariant = new Map<string, number>();
   for (const it of input.items) {
     if (typeof it.variant_id !== "string" || !Number.isInteger(it.quantity) || it.quantity <= 0 || it.quantity > 99) {
@@ -63,15 +63,17 @@ export async function createPurchase(env: Bindings, input: PurchaseInput, baseUr
   const ids = [...qtyByVariant.keys()];
   const placeholders = ids.map((_, i) => `?${i + 1}`).join(", ");
   const { results: variants } = await env.DB.prepare(
-    `SELECT id, kind, price_jpy, is_active, book_id FROM variants WHERE id IN (${placeholders})`,
+    `SELECT v.id, v.kind, COALESCE(ep.price_jpy, v.price_jpy) AS price_jpy, v.is_active, v.book_id
+       FROM variants v LEFT JOIN event_prices ep ON ep.variant_id = v.id AND ep.event_id = ?${ids.length + 1}
+      WHERE v.id IN (${placeholders})`,
   )
-    .bind(...ids)
+    .bind(...ids, input.event_id)
     .all<VariantRow>();
   const byId = new Map(variants.map((v) => [v.id, v]));
   for (const id of ids) {
     const v = byId.get(id);
     if (!v || !v.is_active) throw new PurchaseError(`品目 ${id} は扱っていません`, 404);
-    if (v.price_jpy === null) throw new PurchaseError(`品目 ${id} は価格が未定です`);
+    if (v.price_jpy === null) throw new PurchaseError(`品目 ${id} はこのイベントでは価格が未定です`);
   }
 
   const purchaseId = newId();

@@ -118,7 +118,7 @@ export function posPage(): Html {
   <div id="queue-list" class="stack"></div>
   <h2>送信済み(最近 10 件)</h2>
   <div id="sent-list" class="stack"></div>
-  <p class="small"><a href="/admin/report">集計を見る</a></p>
+  <p class="small"><a href="/admin/report">集計を見る</a> / <a href="/admin/events">イベントと価格</a></p>
 </div>
 <script src="/admin/pos.js" defer></script>`;
   return layout({

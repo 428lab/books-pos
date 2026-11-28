@@ -11,10 +11,12 @@ import { type AppEnv, nowSec } from "../env";
 import { adminGuard } from "../lib/admin-guard";
 import { publicBaseUrl } from "../lib/base-url";
 import { formatCode } from "../lib/code";
+import { defaultEventId, todayJst } from "../lib/events";
 import { ID_RE } from "../lib/id";
 import { activeTicketFor, createPurchase, PAYMENT_METHODS, type PaymentMethod, PurchaseError, voidPurchase } from "../lib/purchase";
 import { coverUrl, dateJa, dateTimeJa, layout, yen } from "../views/layout";
 import { posPage } from "../views/pos";
+import events from "./events";
 import report from "./report";
 
 const app = new Hono<AppEnv>();
@@ -32,6 +34,7 @@ function qrSvg(url: string): string {
 
 app.get("/", (c) => c.html(posPage()));
 app.route("/", report); // /admin/report と /admin/report.csv
+app.route("/", events); // /admin/events と /admin/api/events(イベントと、イベントごとの価格)
 
 // POS のクライアント(PWA)。Service Worker は scope の都合で /admin/ 配下に置く
 const JS_HEADERS = { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" };
@@ -60,18 +63,25 @@ app.get("/icon.svg", (c) => c.body(ICON_SVG, 200, { "Content-Type": "image/svg+x
 type EventRow = { id: string; name: string; starts_on: string | null; ends_on: string | null };
 type BookRow = { id: string; title: string; subtitle: string | null; event_label: string | null; cover_key: string | null; sort: number };
 type VariantRow = { id: string; book_id: string; kind: "paper" | "ebook" | "set"; price_jpy: number | null };
+type EventPriceRow = { event_id: string; variant_id: string; price_jpy: number };
 
 app.get("/api/catalog", async (c) => {
   const db = c.env.DB;
-  const [events, books, variants] = await Promise.all([
+  const [events, books, variants, overrides] = await Promise.all([
     db.prepare("SELECT id, name, starts_on, ends_on FROM events ORDER BY starts_on DESC, id").all<EventRow>(),
     db.prepare("SELECT id, title, subtitle, event_label, cover_key, sort FROM books WHERE is_active = 1 ORDER BY sort DESC, id").all<BookRow>(),
     db.prepare(
       "SELECT id, book_id, kind, price_jpy FROM variants WHERE is_active = 1 ORDER BY CASE kind WHEN 'paper' THEN 0 WHEN 'ebook' THEN 1 ELSE 2 END",
     ).all<VariantRow>(),
+    db.prepare("SELECT event_id, variant_id, price_jpy FROM event_prices").all<EventPriceRow>(),
   ]);
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" }); // YYYY-MM-DD
-  const current = events.results.find((e) => e.starts_on && e.ends_on && e.starts_on <= today && today <= e.ends_on);
+  // イベントごとの価格は品目に {イベント ID: 価格} で持たせ、POS 側が選択中のイベントで引く(オフラインでも切り替えられる)
+  const eventPrices = new Map<string, Record<string, number>>();
+  for (const o of overrides.results) {
+    const m = eventPrices.get(o.variant_id) ?? {};
+    m[o.event_id] = o.price_jpy;
+    eventPrices.set(o.variant_id, m);
+  }
   const byBook = new Map<string, VariantRow[]>();
   for (const v of variants.results) {
     const list = byBook.get(v.book_id) ?? [];
@@ -80,14 +90,14 @@ app.get("/api/catalog", async (c) => {
   }
   return c.json({
     events: events.results,
-    default_event_id: (current ?? events.results[0])?.id ?? null,
+    default_event_id: defaultEventId(events.results, todayJst()),
     books: books.results.map((b) => ({
       id: b.id,
       title: b.title,
       subtitle: b.subtitle,
       event_label: b.event_label,
       cover_url: coverUrl(b.cover_key),
-      variants: (byBook.get(b.id) ?? []).map((v) => ({ id: v.id, kind: v.kind, price_jpy: v.price_jpy })),
+      variants: (byBook.get(b.id) ?? []).map((v) => ({ id: v.id, kind: v.kind, price_jpy: v.price_jpy, event_prices: eventPrices.get(v.id) ?? {} })),
     })),
   });
 });

@@ -9,6 +9,7 @@
 - `/admin` … POS(本番では Cloudflare Access の後ろに置く)。PWA で、通信できないあいだの確定は端末のキューに積んで後で送る
 - `/admin/purchases/:id` … 購入の再表示(QR をもう一度出す、取り消す)
 - `/admin/report` … イベント別の集計。`/admin/report.csv` で 1 購入 1 品目の CSV
+- `/admin/events` … イベントの追加・修正・削除と、イベントごとの価格表(`/admin/events/:id`)。空欄のセルは既定(`data/books.yaml` の `prices`)に従い、入れた値がそのイベントの価格になる。別のイベントからコピーもできる。API は `/admin/api/events`
 - `/d/:token?exp&k&sig&b` … 購入者ページ。`POST /d/:token/files/:bookId` で PDF を配信、`POST /d/:token/mail` で URL を自分に送る。`b` は買った本の id の手がかりで権限には使わない
 - `/covers/*`、`/samples/*`、`/site/*` … 表紙・紙面サンプル・ロゴやメインビジュアル(公開)。PDF は Worker を通さないと出ない
 - `/assets/*` … 公開面の CSS(`src/styles` を sass でビルドしたもの)、クライアント JS、同梱の Swiper
@@ -28,6 +29,8 @@ npm run dev                           # http://localhost:8787/admin が POS
 npm run dev:lan                       # 同上を 0.0.0.0 で待ち受け。同じ LAN のスマホから http://<Mac の IP>:8787/admin で開ける
 ```
 
+`dev` と `dev:lan` には `--infer-origin-from-routes=false` を付けてある。付けないと、`wrangler.jsonc` の `routes`(本番の独自ドメイン)から `wrangler dev` がリクエストの origin を `books.428lab.net` に書き換えてしまい、ローカル専用の `/admin` の入口の緩和(localhost と LAN の IP だけ)が効かず、券の URL もローカルで開けないものになる。
+
 鍵の生成例:
 
 ```bash
@@ -45,7 +48,7 @@ npm run typecheck
 
 ## 本のマスタ
 
-[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・価格(紙 / 電子 / セット)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。
+[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・既定の価格(紙 / 電子 / セット。イベントごとに変えるときは `/admin/events` で)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。
 直したら `node scripts/seed.ts --write` で [scripts/seed.sql](scripts/seed.sql) を作り直し、`--apply --local`(本番は `--apply --remote --yes`)で D1 に流す。何度流しても同じ結果になる。
 
 旧サイト(428lab/books、Astro)の内容は `node scripts/import-astro.ts <クローン先>` で tbf14〜18 の `detail` と購入先リンクに取り込める(価格は触らない)。紙面サンプルは `inbox/samples/<id>/<n>.webp` に集まるので `scripts/upload-pdfs.sh --local samples` で R2 に置く。
