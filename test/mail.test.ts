@@ -129,7 +129,7 @@ describe("POST /d/:token/mail", () => {
     const revoked = await seedTicket({ token: "bbbbbbbbbb", purchaseId: "qqqqqqqqqq", revokedAt: NOW });
     expect((await send(revoked.path, "buyer@example.com")).status).toBe(410);
     const ok = await seedTicket({ token: "cccccccccc", purchaseId: "rrrrrrrrrr" });
-    expect((await send(ok.path.replace(/sig=(.)/, (_, c: string) => `sig=${c === "A" ? "B" : "A"}`), "buyer@example.com")).status).toBe(404);
+    expect((await send(ok.path.replace(/sig=(.)/, (_, c: string) => `sig=${c === "A" ? "B" : "A"}`), "buyer@example.com")).status).toBe(403);
     expect(await logCount(expired.token)).toBe(0);
     expect(await logCount(revoked.token)).toBe(0);
     expect(await logCount(ok.token)).toBe(0);

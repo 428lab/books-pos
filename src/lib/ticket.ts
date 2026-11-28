@@ -51,15 +51,35 @@ export async function resolveTicket(env: Bindings, q: TicketQuery, now: number):
   return { ok: true, ticket: row, keyId: sig.keyId };
 }
 
-/** 失敗理由を HTTP の状態と購入者向けの文言にする。外部には細かい理由を出さない */
-export function describeFailure(reason: TicketFailure): { status: 404 | 410; title: string; detail: string } {
+/**
+ * 失敗の種類(画面の出し分けに使う)。
+ * invalid: 署名が合わない(URL が書き換えられた・鍵世代が違う・DB の記録と食い違う)。403
+ * broken: URL の形が崩れている(途中で切れた、パラメータが無い)。404
+ * not_found: 署名は正しいが券の記録が無い。404
+ * expired / revoked: 期限切れ・失効・購入の取り消し。410
+ */
+export type FailureKind = "invalid" | "broken" | "not_found" | "expired" | "revoked";
+
+export type FailureView = { status: 403 | 404 | 410; kind: FailureKind; title: string; detail: string };
+
+/**
+ * 失敗理由を HTTP の状態と購入者向けの文言にする。
+ * 「書き換えられた URL(無効)」と「切れた URL(形が違う)」は言い分ける(直し方が違うため)。それ以上の細かい理由は外に出さない。
+ * 署名の検証は DB を引く前に済むので、無効と答えても券の有無は漏れない。
+ */
+export function describeFailure(reason: TicketFailure): FailureView {
   switch (reason) {
+    case "bad_signature":
+    case "unknown_key":
+      return { status: 403, kind: "invalid", title: "この URL は無効です", detail: "URL が書き換えられているか、正しくコピーされていません。この URL ではダウンロードできません。" };
+    case "format":
+      return { status: 404, kind: "broken", title: "URL が正しくありません", detail: "URL が途中で切れているか、形が違います。" };
     case "expired":
-      return { status: 410, title: "この券は期限切れです", detail: "ダウンロード期限を過ぎています。再発行が必要なときは四谷ラボまでご連絡ください。" };
+      return { status: 410, kind: "expired", title: "この券は期限切れです", detail: "ダウンロード期限を過ぎています。再発行が必要なときは四谷ラボまでご連絡ください。" };
     case "revoked":
-      return { status: 410, title: "この券は無効になりました", detail: "再発行や取り消しにより、この URL は使えなくなっています。" };
-    default:
-      return { status: 404, title: "券が見つかりません", detail: "URL が途中で切れていないか確認してください。QR を読み直すと直ることがあります。" };
+      return { status: 410, kind: "revoked", title: "この券は無効になりました", detail: "再発行や取り消しにより、この URL は使えなくなっています。" };
+    case "not_found":
+      return { status: 404, kind: "not_found", title: "券が見つかりません", detail: "この URL の券の記録がありません。再発行が必要なときは四谷ラボまでご連絡ください。" };
   }
 }
 
