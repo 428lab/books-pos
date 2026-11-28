@@ -104,17 +104,24 @@ npx wrangler deploy                                    # デプロイ
 
 署名鍵(`SIGNING_KEYS`、`SIGNING_KEY_CURRENT`)は secret に登録済みで、値は Cloudflare にしか無い。鍵を入れ替えるときは新しい世代を足した JSON を `wrangler secret put SIGNING_KEYS` で入れ、`SIGNING_KEY_CURRENT` を進める(古い世代を残せば発行済みの券は生きる)。
 
+### 独自ドメイン(books.428lab.net)
+
+2026-11-28 に 428lab.net の DNS が Cloudflare に戻ったので、`wrangler.jsonc` の `routes` で `books.428lab.net/*` を Worker に向けた(`npx wrangler deploy` で反映)。旧サイト(Pages プロジェクト `books`、`books-c8x.pages.dev`)からは独自ドメインを外してある。旧サイト向きの CNAME レコードは残っていて、ルートはその上に乗っている。
+
+- Custom Domain(`custom_domain: true`)にすると DNS レコードを Cloudflare が管理してくれるが、既存の CNAME があると API が弾く(`code: 100117`)。ダッシュボードの DNS で `books` の CNAME を消したら、`routes` を `{ "pattern": "books.428lab.net", "custom_domain": true }` に替えて deploy する
+- `books.shino3.workers.dev` は動作確認用と、発行済みの券の宛先として残す。署名は URL のホストに依らないので、どちらのホストで開いても同じ券が通る
+
 ### 管理画面を開く(Cloudflare Access)
 
 `/admin` は、Access の設定値が入るまで誰にも開かない(403)。開くには:
 
 1. Cloudflare のダッシュボード → Zero Trust。初めてならチーム名を決めて無料プランで始める(チームのドメインは `<チーム名>.cloudflareaccess.com`)
-2. Access → Applications → Add an application → Self-hosted。Application domain は Worker のホスト名(`books.<サブドメイン>.workers.dev`)、Path は `admin`
+2. Access → Applications → Add an application → Self-hosted。Application domain は Worker のホスト名(`books.428lab.net`。確認用の `books.<サブドメイン>.workers.dev` も足す)、Path は `admin`
 3. Policy は Allow、Include に POS を使うメンバーのメールアドレス。ログイン方法は Google(または One-time PIN)
 4. 作ったアプリの Overview にある **Application Audience (AUD) Tag** を控える
 5. `wrangler.jsonc` の vars に `ACCESS_TEAM_DOMAIN`(チームのドメイン)と `ACCESS_AUD`(AUD タグ)を入れて `npx wrangler deploy`
 
-独自ドメイン(`books.428lab.net`)に切り替えたら、そのホスト名でも同じアプリ(Path `admin`)を追加する。AUD が変わる場合は `ACCESS_AUD` も更新する。
+独自ドメインの宛先 `books.428lab.net/admin` は、ゾーンがまだ Cloudflare に届いていない 2026-11-27 に足した。ゾーンが戻った 11-28 の時点では、このホストの `/admin` は Access のログインに飛ばず Worker の 403 で閉じていた(workers.dev は飛ぶ)。Zero Trust でアプリ「books POS」を開き、宛先を確認して保存し直す。AUD が変わる場合は `ACCESS_AUD` も更新する。
 
 ### コマンドで券を発行する
 

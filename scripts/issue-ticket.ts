@@ -12,7 +12,7 @@
  *   --max N                 本ごとのダウンロード上限(既定 5。0 で無制限)
  *   --event ID              購入を紐づけるイベント(既定 other)
  *   --note TEXT             購入の note(既定「コマンドで発行」)。集計には「その他 ¥0」の購入として載る
- *   --base-url URL          券の URL の基点(既定: --local は http://localhost:8787、--remote は https://books.shino3.workers.dev)
+ *   --base-url URL          券の URL の基点(既定: --local は http://localhost:8787、--remote は https://books.428lab.net)
  *   --out DIR               QR とメモの出力先(既定 tickets/。gitignore 済み)。印刷用の PDF は scripts/print-tickets.ts で
  *   --dry-run               D1 に書かず、流す SQL と URL を表示するだけ(署名は本物)
  *
@@ -31,7 +31,7 @@ import QRCode from "qrcode";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DB_NAME = "books-db";
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const DEFAULT_BASE = { local: "http://localhost:8787", remote: "https://books.shino3.workers.dev" };
+const DEFAULT_BASE = { local: "http://localhost:8787", remote: "https://books.428lab.net" };
 
 function fail(msg: string): never {
   console.error(`issue-ticket: ${msg}`);
