@@ -49,7 +49,7 @@ npm run typecheck
 
 ## 本のマスタ
 
-[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・既定の価格(紙+電子 `set` / 電子 `ebook`。技術書典に合わせて紙のみは売らない。イベントごとに変えるときは `/admin/events` で)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。 標準価格は全巻 1,500 / 1,000。イベントごとの価格の初期値は `events` の `prices`(`{本の ID: {種類: 円}}`)に書ける(まだ無い組み合わせにだけ入り、管理画面で直した値は上書きしない)。過去の技術書典 14〜21 はイベントとして入っている(日付は会場の開催日)。
+[data/books.yaml](data/books.yaml) が既刊のマスタ。タイトル・回・発行日・表紙と PDF のキー・紹介文・購入先リンク・既定の価格(紙+電子 `set` / 電子 `ebook`。技術書典に合わせて紙のみは売らない。イベントごとに変えるときは `/admin/events` で)と、書籍詳細 `detail`(長い紹介文・出展スペース・目次・書いた人・本誌内で紹介したサイト・正誤表・サンプル枚数。形は `src/lib/catalog.ts` の `BookDetail`)を持つ。 標準価格は段階制(紙+電子: 新刊 1,500・それ以前 1,000。電子: 新刊 1,000・1 つ前の回 800・それ以前 500。2026-12-07 に改定)。イベントごとの価格の初期値は `events` の `prices`(`{本の ID: {種類: 円}}`)に書ける(まだ無い組み合わせにだけ入り、管理画面で直した値は上書きしない)。過去の技術書典 14〜21 はイベントとして入っている(日付は会場の開催日。14〜20 には当時の段階制の価格を初期値で入れてある)。
 直したら `node scripts/seed.ts --write` で [scripts/seed.sql](scripts/seed.sql) を作り直し、`--apply --local`(本番は `--apply --remote --yes`)で D1 に流す。何度流しても同じ結果になる。
 
 旧サイト(428lab/books、Astro)の内容は `node scripts/import-astro.ts <クローン先>` で tbf14〜18 の `detail` と購入先リンクに取り込める(価格は触らない)。紙面サンプルは `inbox/samples/<id>/<n>.webp` に集まるので `scripts/upload-pdfs.sh --local samples` で R2 に置く。
