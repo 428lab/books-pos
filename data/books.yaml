@@ -87,6 +87,7 @@ books:
     description: Bluesky チームに聞く atproto の設計判断、紙とペンで届ける Nostr、AI エージェント時代のプロトコル構想まで。2004 年の mixi から 2026 年までをたどる「分散型SNS年表」も出典付きで収録。
     prices: { set: 1500, ebook: 1000 }
     market_url: https://techbookfest.org/product/j8pkNnazfS9qBQbm72JfSh
+    booth_url: https://nostr-jp.booth.pm/items/9317846
     sort: 21
 
   - id: tbf20
@@ -100,6 +101,7 @@ books:
     description: Nostr リレー strfry のインデクス戦略、Bluesky クライアントを作って考えた「意味を剥がす」、LLM にデスクトップアプリを作らせる話。技術寄りの 3 本。
     prices: { set: 1000, ebook: 800 }
     market_url: https://techbookfest.org/product/vGwGP15v6SsxVNc7CNy94v
+    booth_url: https://nostr-jp.booth.pm/items/9317879
     sort: 20
 
   - id: tbf19
